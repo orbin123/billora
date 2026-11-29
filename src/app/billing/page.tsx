@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Banknote, Check, CheckCircle2, ChevronLeft, ChevronRight, CookingPot, CreditCard, Menu, Minus, Plus, ReceiptText, Search, ShoppingBag, Smartphone, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { Banknote, Check, CheckCircle2, ChevronLeft, ChevronRight, CookingPot, CreditCard, Menu, Minus, Plus, Printer, ReceiptText, Search, ShoppingBag, Smartphone, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { automaticReceiptPrintingEnabled } from "@/lib/receipt-printing";
 import { useListPage } from "@/lib/use-list-page";
 import { useWorkspaceMutation } from "@/lib/use-workspace-mutation";
 import { useWorkspace } from "@/components/workspace-provider";
+import { DevicePrinterSetup } from "@/components/device-printer-setup";
+import { ReceiptPrintContent } from "@/components/receipt-print-content";
+import { RestaurantReceipt } from "@/components/restaurant-receipt";
+import { Button } from "@/components/ui/button";
 import { listPreviewSize, ListToggle } from "@/components/insight-list";
 import { ListPagination } from "@/components/list-pagination";
 import { WorkspaceDialog } from "@/components/workspace-dialog";
@@ -21,7 +26,8 @@ function saleLimit(food: Food | undefined) {
 }
 
 export default function BillingPage() {
-  const { categories, foods, heldBill, business, money } = useWorkspace();
+  const { categories, foods, heldBill, business, money, allows } = useWorkspace();
+  const canPrint = allows("Print bills");
   const mutation = useWorkspaceMutation();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -37,7 +43,8 @@ export default function BillingPage() {
   const held = heldBill !== null;
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [order, setOrder] = useState<OrderDetails>(heldBill ?? initialOrder);
-  const [completedBill, setCompletedBill] = useState<Bill | null>(null);
+  const [completed, setCompleted] = useState<{ bill: Bill; printReceipt: boolean } | null>(null);
+  const [printerSetupOpen, setPrinterSetupOpen] = useState(false);
   const availableCategories = categories.filter((category) => category.status === "Active");
   const filteredFoods = foods.filter((food) =>
     food.status === "Available" &&
@@ -66,7 +73,7 @@ export default function BillingPage() {
     if (amount > 0) setNotice(`${food.name} added to the bill.`);
   }
 
-  function completeBill(payment: PaymentMethod, received?: number) {
+  function completeBill(payment: PaymentMethod, printReceipt: boolean, received?: number) {
     if (!cart.length) return;
     const checkout = {
       ...order,
@@ -83,12 +90,12 @@ export default function BillingPage() {
       setOrder(initialOrder);
       setPaymentOpen(false);
       setNotice("");
-      setCompletedBill(bill);
+      setCompleted({ bill, printReceipt });
     });
   }
 
   function startNewBill() {
-    setCompletedBill(null);
+    setCompleted(null);
     setQuery("");
     setActiveCategory(null);
     foodPage.setPage(1);
@@ -109,7 +116,12 @@ export default function BillingPage() {
           <button className={common.menuButton} type="button" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><Menu /></button>
           <div><p>Point of sale</p><h1>New bill</h1></div>
         </div>
-        <WorkspaceProfile styles={common} />
+        <div className="flex items-center gap-2">
+          {canPrint && <Button type="button" variant="outline" className="min-h-11 min-w-11 px-2 sm:px-3" onClick={() => setPrinterSetupOpen(true)} aria-label="Printer setup">
+            <Printer aria-hidden="true" /><span className="hidden sm:inline">Printer setup</span>
+          </Button>}
+          <WorkspaceProfile styles={common} />
+        </div>
       </header>
       <div className={styles.page}>
         <div className={styles.workspace}>
@@ -195,7 +207,11 @@ export default function BillingPage() {
         {notice && !mutation.error && <div className={styles.notice} role="status"><Check aria-hidden="true" />{notice}<button type="button" onClick={() => setNotice("")} aria-label="Dismiss message"><X aria-hidden="true" /></button></div>}
         {cartOpen && <button className={styles.billScrim} type="button" tabIndex={-1} aria-label="Dismiss current bill" onClick={() => setCartOpen(false)} />}
         {paymentOpen && <PaymentDialog total={totals.total} order={order} onOrderChange={setOrder} onClose={() => { if (!mutation.pending) { mutation.clearError(); setPaymentOpen(false); } }} onComplete={completeBill} pending={mutation.pending} error={mutation.error} />}
-        {completedBill && <PaymentSuccess bill={completedBill} onNewBill={startNewBill} />}
+        {completed && <PaymentSuccess bill={completed.bill} printReceipt={completed.printReceipt} onNewBill={startNewBill} />}
+        {printerSetupOpen && canPrint && <WorkspaceDialog titleId="device-printer-title" onClose={() => setPrinterSetupOpen(false)} className={styles.paymentModal}>
+          <header><button type="button" onClick={() => setPrinterSetupOpen(false)} aria-label="Close printer setup"><X aria-hidden="true" /></button><h2 id="device-printer-title">Printer setup</h2></header>
+          <DevicePrinterSetup />
+        </WorkspaceDialog>}
       </div>
     </main>
   </div>;
@@ -252,28 +268,65 @@ function CategoryFilters({ categories, selected, onSelect }: {
   </div>;
 }
 
-function PaymentSuccess({ bill, onNewBill }: { bill: Bill; onNewBill: () => void }) {
+function PaymentSuccess({ bill, printReceipt, onNewBill }: { bill: Bill; printReceipt: boolean; onNewBill: () => void }) {
+  const { paper, allows } = useWorkspace();
+  const canPrint = allows("Print bills");
+  const [printStatus, setPrintStatus] = useState<"idle" | "setup" | "requested" | "failed">("idle");
+  const attempted = useRef(false);
   const money = currencyFormatter(bill.business.currency);
 
-  return <WorkspaceDialog titleId="payment-success-title" onClose={onNewBill} className={styles.successModal}>
-    <header className={styles.successHeader}>
-      <span className={styles.successIcon}><Check aria-hidden="true" /></span>
-      <h2 id="payment-success-title">Payment successful</h2>
-      <p>{bill.id} saved</p>
-    </header>
-    <div className={styles.successTotal}>
-      <span>Amount paid</span>
-      <strong>{money.format(bill.total)}</strong>
-    </div>
-    <dl className={styles.successDetails}>
-      <div><dt>Payment method</dt><dd>{bill.payment}</dd></div>
-      <div><dt>Order type</dt><dd>{bill.orderType}</dd></div>
-      {bill.customerName && <div><dt>Customer</dt><dd>{bill.customerName}</dd></div>}
-      {bill.received !== undefined && <div><dt>Cash received</dt><dd>{money.format(bill.received)}</dd></div>}
-      {bill.change !== undefined && <div><dt>Change to return</dt><dd>{money.format(bill.change)}</dd></div>}
-    </dl>
-    <button className={styles.completePayment} type="button" onClick={onNewBill}><Plus aria-hidden="true" /> New bill</button>
-  </WorkspaceDialog>;
+  function printSavedReceipt() {
+    try {
+      window.print();
+      setPrintStatus("requested");
+    } catch {
+      setPrintStatus("failed");
+    }
+  }
+
+  const printAfterSave = useEffectEvent(() => {
+    if (!canPrint || !printReceipt || attempted.current) return;
+    attempted.current = true;
+    if (automaticReceiptPrintingEnabled()) printSavedReceipt();
+    else setPrintStatus("setup");
+  });
+
+  useEffect(() => {
+    if (!canPrint || !printReceipt) return;
+    const frame = requestAnimationFrame(() => printAfterSave());
+    return () => cancelAnimationFrame(frame);
+  }, [canPrint, printReceipt]);
+
+  return <>
+    <WorkspaceDialog titleId="payment-success-title" onClose={onNewBill} className={styles.successModal}>
+      <header className={styles.successHeader}>
+        <span className={styles.successIcon}><Check aria-hidden="true" /></span>
+        <h2 id="payment-success-title">Payment successful</h2>
+        <p>{bill.id} saved</p>
+      </header>
+      <div className={styles.successTotal}>
+        <span>Amount paid</span>
+        <strong>{money.format(bill.total)}</strong>
+      </div>
+      <dl className={styles.successDetails}>
+        <div><dt>Payment method</dt><dd>{bill.payment}</dd></div>
+        <div><dt>Order type</dt><dd>{bill.orderType}</dd></div>
+        {bill.customerName && <div><dt>Customer</dt><dd>{bill.customerName}</dd></div>}
+        {bill.received !== undefined && <div><dt>Cash received</dt><dd>{money.format(bill.received)}</dd></div>}
+        {bill.change !== undefined && <div><dt>Change to return</dt><dd>{money.format(bill.change)}</dd></div>}
+      </dl>
+      {canPrint && <div className="mt-3 grid justify-items-center gap-2 text-center text-sm">
+        {printStatus === "setup" && <p role="status">Automatic printing is off. Print this receipt below, then open Printer setup on the New bill page.</p>}
+        {printStatus === "failed" && <p className="text-rose-800" role="alert">Bill saved. Couldn’t start printing.</p>}
+        {printStatus === "requested" && <p role="status">Print requested. Check the receipt printer.</p>}
+        <Button type="button" variant="outline" onClick={() => { attempted.current = true; printSavedReceipt(); }}>
+          <Printer aria-hidden="true" /> {printStatus === "requested" ? "Reprint receipt" : "Print receipt"}
+        </Button>
+      </div>}
+      <button className={styles.completePayment} type="button" onClick={onNewBill}><Plus aria-hidden="true" /> New bill</button>
+    </WorkspaceDialog>
+    {canPrint && <ReceiptPrintContent><RestaurantReceipt bill={bill} paper={paper} /></ReceiptPrintContent>}
+  </>;
 }
 
 function QuantityControl({ name, quantity, limit, held, onChange, compact }: {
@@ -291,11 +344,13 @@ function PaymentDialog({ total, order, onOrderChange, onClose, onComplete, pendi
   order: OrderDetails;
   onOrderChange: (order: OrderDetails) => void;
   onClose: () => void;
-  onComplete: (method: PaymentMethod, received?: number) => void;
+  onComplete: (method: PaymentMethod, printReceipt: boolean, received?: number) => void;
   pending: boolean;
   error: string;
 }) {
-  const { money, business } = useWorkspace();
+  const { money, business, allows } = useWorkspace();
+  const canPrint = allows("Print bills");
+  const [printReceipt, setPrintReceipt] = useState(true);
   const [method, setMethod] = useState<PaymentMethod>("Cash");
   const [received, setReceived] = useState(total.toFixed(2));
   const cash = method === "Cash";
@@ -326,6 +381,10 @@ function PaymentDialog({ total, order, onOrderChange, onClose, onComplete, pendi
     </label> : <div className={styles.digitalPayment}><Smartphone /><span><strong>{method} selected</strong><small>Collect {money.format(total)} from the customer, then confirm below.</small></span></div>}
     {cash && <div className={styles.changeRow}><span>Change</span><strong>{money.format(change)}</strong></div>}
     {error && <p className="mt-3 text-sm text-rose-800" role="alert">{error}</p>}
-    <button className={styles.completePayment} type="button" disabled={!valid || pending} onClick={() => onComplete(method, cash ? Number(received) : undefined)}><CheckCircle2 /> {pending ? "Saving bill…" : "Complete payment"}</button>
+    {canPrint && <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+      <input className="size-4 accent-[var(--brand)]" type="checkbox" checked={printReceipt} disabled={pending} onChange={(event) => setPrintReceipt(event.target.checked)} />
+      Print receipt
+    </label>}
+    <button className={styles.completePayment} type="button" disabled={!valid || pending} onClick={() => onComplete(method, canPrint && printReceipt, cash ? Number(received) : undefined)}><CheckCircle2 /> {pending ? "Saving bill…" : "Complete payment"}</button>
   </WorkspaceDialog>;
 }
