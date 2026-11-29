@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useId, useRef, useState } from "react";
-import { Banknote, Check, CheckCircle2, CookingPot, CreditCard, Menu, Minus, Plus, ReceiptText, Search, ShoppingBag, Smartphone, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Banknote, Check, CheckCircle2, ChevronLeft, ChevronRight, CookingPot, CreditCard, Menu, Minus, Plus, ReceiptText, Search, ShoppingBag, Smartphone, Trash2, UtensilsCrossed, X } from "lucide-react";
 import { useListPage } from "@/lib/use-list-page";
 import { useWorkspaceMutation } from "@/lib/use-workspace-mutation";
 import { useWorkspace } from "@/components/workspace-provider";
@@ -10,7 +10,7 @@ import { ListPagination } from "@/components/list-pagination";
 import { WorkspaceDialog } from "@/components/workspace-dialog";
 import { WorkspaceNavigation, WorkspaceProfile } from "@/components/workspace-navigation";
 import { currencyFormatter } from "@/data/business-profile";
-import { paymentMethods, totalsFor, type Bill, type BillLine, type Food, type OrderDetails, type PaymentMethod } from "@/data/workspace";
+import { paymentMethods, totalsFor, type Bill, type BillLine, type Category, type Food, type OrderDetails, type PaymentMethod } from "@/data/workspace";
 import styles from "./billing.module.css";
 import common from "../categories/categories.module.css";
 
@@ -123,10 +123,10 @@ export default function BillingPage() {
               <input value={query} onChange={(event) => { setQuery(event.target.value); foodPage.setPage(1); }} placeholder="Search foods by name…" aria-label="Search foods" />
               {query && <button type="button" onClick={() => { setQuery(""); foodPage.setPage(1); }} aria-label="Clear search"><X aria-hidden="true" /></button>}
             </label>
-            <div className={styles.categoryList} aria-label="Food categories">
-              <button type="button" onClick={() => { setActiveCategory(null); foodPage.setPage(1); }} className={activeCategory === null ? styles.categoryActive : ""} aria-pressed={activeCategory === null}><UtensilsCrossed aria-hidden="true" /> All</button>
-              {availableCategories.map((category) => <button type="button" key={category.id} onClick={() => { setActiveCategory(category.id); foodPage.setPage(1); }} className={activeCategory === category.id ? styles.categoryActive : ""} aria-pressed={activeCategory === category.id}>{category.name}</button>)}
-            </div>
+            <CategoryFilters categories={availableCategories} selected={activeCategory} onSelect={(category) => {
+              setActiveCategory(category);
+              foodPage.setPage(1);
+            }} />
             {foodPage.pageCount > 1 && <ListPagination pagination={foodPage} label="foods" singular="food" className={styles.cataloguePagination} />}
             {filteredFoods.length ? <div className={styles.foodGrid}>
               {foodPage.items.map((food) => {
@@ -198,6 +198,57 @@ export default function BillingPage() {
         {completedBill && <PaymentSuccess bill={completedBill} onNewBill={startNewBill} />}
       </div>
     </main>
+  </div>;
+}
+
+function CategoryFilters({ categories, selected, onSelect }: {
+  categories: Category[]; selected: number | null; onSelect: (category: number | null) => void;
+}) {
+  const id = useId();
+  const scroller = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState({ overflow: false, left: false, right: false });
+
+  const updatePosition = useCallback(() => {
+    const outer = scroller.current;
+    const view = viewport.current;
+    const list = track.current;
+    if (!outer || !view || !list) return;
+    const overflow = list.scrollWidth > outer.clientWidth;
+    const left = view.scrollLeft > 1;
+    const right = view.scrollLeft + view.clientWidth < view.scrollWidth - 1;
+    setPosition((old) => old.overflow === overflow && old.left === left && old.right === right
+      ? old : { overflow, left, right });
+  }, []);
+
+  useEffect(() => {
+    const observer = new ResizeObserver(updatePosition);
+    for (const element of [scroller.current, viewport.current, track.current]) {
+      if (element) observer.observe(element);
+    }
+    return () => observer.disconnect();
+  }, [updatePosition]);
+
+  function scroll(direction: -1 | 1) {
+    const view = viewport.current;
+    if (view) view.scrollBy({ left: direction * view.clientWidth * .8 });
+  }
+
+  return <div ref={scroller} className={styles.categoryScroller}>
+    {position.overflow && <button type="button" className={styles.categoryArrow} aria-label="Scroll categories left"
+      aria-controls={id} disabled={!position.left} onClick={() => scroll(-1)}><ChevronLeft aria-hidden="true" /></button>}
+    <div id={id} ref={viewport} className={styles.categoryViewport} role="region" aria-label="Food categories"
+      tabIndex={position.overflow ? 0 : undefined} onScroll={updatePosition}>
+      <div ref={track} className={styles.categoryList}>
+        <button type="button" onClick={() => onSelect(null)} className={selected === null ? styles.categoryActive : ""}
+          aria-pressed={selected === null}><UtensilsCrossed aria-hidden="true" /> All</button>
+        {categories.map(({ id, name }) => <button type="button" key={id} onClick={() => onSelect(id)}
+          className={selected === id ? styles.categoryActive : ""} aria-pressed={selected === id}>{name}</button>)}
+      </div>
+    </div>
+    {position.overflow && <button type="button" className={styles.categoryArrow} aria-label="Scroll categories right"
+      aria-controls={id} disabled={!position.right} onClick={() => scroll(1)}><ChevronRight aria-hidden="true" /></button>}
   </div>;
 }
 
