@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
 import { currencyFormatter } from "@/data/business-profile";
 import type { Bill } from "@/data/workspace";
 import { InsightRows } from "./insight-panel";
 import { RestaurantReceipt } from "./restaurant-receipt";
-import receiptStyles from "./restaurant-receipt.module.css";
+import { ReceiptPrintContent } from "./receipt-print-content";
 import { Button } from "./ui/button";
 import { WorkspaceDialog } from "./workspace-dialog";
 import { useWorkspace } from "./workspace-provider";
@@ -76,9 +75,6 @@ export function BillDetailsDialog({ bill, onClose }: { bill: Bill; onClose: () =
         {canPrint && <Button type="button" onClick={printBill}><Printer size={16} aria-hidden="true" /> Print receipt</Button>}
       </footer>
     </WorkspaceDialog>
-    {canPrint && createPortal(
-      <div aria-hidden="true" className={receiptStyles.printOnly}><RestaurantReceipt bill={bill} paper={paper} /></div>,
-      document.body,
-    )}
+    {canPrint && <ReceiptPrintContent><RestaurantReceipt bill={bill} paper={paper} /></ReceiptPrintContent>}
   </>;
 }
