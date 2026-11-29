@@ -188,3 +188,38 @@
 @media (prefers-reduced-motion: reduce) {
   .action { transition: none; }
 }
+
+.topbar { gap: clamp(8px, 2vw, 20px); }
+.topbarIntro, .topbarTitle { min-width: 0; }
+.topbarTitle :is(h1, p) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbarActions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+
+.deleteBillsButton {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #f2cbd2;
+  border-radius: 12px;
+  background: #fff;
+  color: #9b2540;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.deleteBillsButton svg { width: 17px; height: 17px; }
+.deleteBillsButton:hover { background: #fff0f2; }
+.deleteNotice { margin-bottom: 0; }
+.deleteNotice button { min-width: 44px; min-height: 44px; }
+.deleteDialog button { min-height: 44px; }
+.deleteDialog button:disabled { opacity: .6; }
+.deleteDialog .deleteError { margin-top: 8px; color: #9b2540; }
+
+@media (max-width: 480px) {
+  .deleteBillsButton { padding: 0; }
+  .deleteBillsButton span { display: none; }
+}

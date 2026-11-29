@@ -59,6 +59,7 @@ export const workspaceAction = z.discriminatedUnion("kind", [
   }) }),
   z.object({ kind: z.literal("edit-bill"), id: billId, ...order }),
   z.object({ kind: z.literal("remove-bills"), ids: z.array(billId).min(1).max(2000).optional(), day: z.iso.date().optional() }),
+  z.object({ kind: z.literal("purge-bills") }),
   z.object({ kind: z.literal("paper"), width: z.union([z.literal(58), z.literal(80)]) }),
   z.object({ kind: z.literal("business"), business: z.object({
     name: name(80), addressLines: z.array(name(120)).max(5), gstin: text(30), phone: text(35), fssaiLicense: text(30),

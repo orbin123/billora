@@ -3,21 +3,26 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight, CalendarDays, ChartNoAxesCombined, ChevronDown, CookingPot, IndianRupee,
-  ListPlus, Menu, ReceiptText, Shapes, ShoppingBag, Tags, UsersRound, UtensilsCrossed, WalletCards,
+  ArrowRight, CalendarDays, Check, ChartNoAxesCombined, ChevronDown, CookingPot, IndianRupee,
+  ListPlus, Menu, ReceiptText, Shapes, ShoppingBag, Tags, Trash2, UsersRound, UtensilsCrossed, WalletCards, X,
 } from "lucide-react";
 import { useWorkspace, useWorkspaceResource } from "@/components/workspace-provider";
+import { WorkspaceDialog } from "@/components/workspace-dialog";
 import { InsightPanel, InsightRows } from "@/components/insight-panel";
 import { RevenueOverview } from "@/components/revenue-overview";
 import { WorkspaceNavigation, WorkspaceProfile } from "@/components/workspace-navigation";
 import { currencyFormatter } from "@/data/business-profile";
 import type { DashboardSummary } from "@/lib/workspace-commands";
+import { useWorkspaceMutation } from "@/lib/use-workspace-mutation";
 import { formatDay, periodBounds, periods, type Period } from "@/lib/bill-dates";
 import common from "../categories/categories.module.css";
 import styles from "./dashboard.module.css";
 
 export default function DashboardPage() {
   const { categories, foods, account, business, money, billTime, businessDate } = useWorkspace();
+  const deletion = useWorkspaceMutation();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const [period, setPeriod] = useState<Period>("Today");
@@ -48,14 +53,24 @@ export default function DashboardPage() {
   return <div className={common.shell}>
     <WorkspaceNavigation styles={common} current="/dashboard" open={menuOpen} onClose={closeMenu} />
     <main className={common.main}>
-      <header className={common.topbar}>
-        <div className={common.pageIntro}>
+      <header className={`${common.topbar} ${styles.topbar}`}>
+        <div className={`${common.pageIntro} ${styles.topbarIntro}`}>
           <button className={common.menuButton} type="button" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><Menu aria-hidden="true" /></button>
-          <div><p>{business.name}</p><h1>Welcome, {account.name}</h1></div>
+          <div className={styles.topbarTitle}><p>{business.name}</p><h1>Welcome, {account.name}</h1></div>
         </div>
-        <WorkspaceProfile styles={common} />
+        <div className={styles.topbarActions}>
+          <button type="button" className={styles.deleteBillsButton} aria-label="Delete all bills"
+            onClick={() => { deletion.clearError(); setShowDeleted(false); setConfirmDelete(true); }}>
+            <Trash2 aria-hidden="true" /><span>Delete all bills</span>
+          </button>
+          <WorkspaceProfile styles={common} />
+        </div>
       </header>
       <div className={`${common.content} ${styles.content}`}>
+        {showDeleted && <div className={`${common.notice} ${styles.deleteNotice}`} role="status">
+          <Check aria-hidden="true" /> All bills deleted.
+          <button type="button" onClick={() => setShowDeleted(false)} aria-label="Dismiss message"><X aria-hidden="true" /></button>
+        </div>}
         <section aria-labelledby="overview-title">
           <header className={styles.sectionHeader}>
             <div>
@@ -122,5 +137,21 @@ export default function DashboardPage() {
         </section>}
       </div>
     </main>
+    {confirmDelete && <WorkspaceDialog titleId="delete-all-bills-title"
+      onClose={() => { if (!deletion.pending) setConfirmDelete(false); }}
+      className={`${common.dialog} ${styles.deleteDialog}`}>
+      <div className={common.dialogIcon}><Trash2 aria-hidden="true" /></div>
+      <h2 id="delete-all-bills-title">Delete all bills?</h2>
+      <p>This permanently deletes every completed bill in this workspace and clears its sales history and reports.</p>
+      {deletion.error && <p role="alert" className={styles.deleteError}>{deletion.error}</p>}
+      <div>
+        <button type="button" className={common.cancelButton} disabled={deletion.pending} onClick={() => setConfirmDelete(false)}>Cancel</button>
+        <button type="button" className={common.confirmDelete} disabled={deletion.pending}
+          onClick={() => { void deletion.run({ kind: "purge-bills" }, () => {
+            setConfirmDelete(false);
+            setShowDeleted(true);
+          }); }}>{deletion.pending ? "Deleting bills…" : "Delete all bills"}</button>
+      </div>
+    </WorkspaceDialog>}
   </div>;
 }

@@ -24,6 +24,7 @@ export type WorkspaceAction =
   | { kind: "checkout"; checkout: Checkout }
   | ({ kind: "edit-bill"; id: string } & OrderDetails)
   | { kind: "remove-bills"; ids?: string[]; day?: string }
+  | { kind: "purge-bills" }
   | { kind: "paper"; width: 58 | 80 }
   | { kind: "business"; business: BusinessProfile }
   | { kind: "hold"; bill: HeldBill | null };
