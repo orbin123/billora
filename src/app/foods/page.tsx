@@ -57,7 +57,7 @@ export default function FoodsPage() {
               <div className={styles.categoryName}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- Local file preview. */}
                 <span className={`${styles.foodThumb} ${styles[food.tone] ?? ""}`}>{food.image ? <img src={food.image} alt="" /> : food.emoji}</span>
-                <div><strong>{food.name}</strong><small>{food.quantity} in stock</small></div>
+                <div><strong>{food.name}</strong>{food.quantity !== null && <small>{food.quantity} in stock</small>}</div>
               </div>
               <span className={styles.categoryText}>{categories.find(({ id }) => id === food.categoryId)?.name}</span>
               <strong className={styles.foodPrice}>{money.format(food.price)}</strong>

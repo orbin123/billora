@@ -16,6 +16,10 @@ import common from "../categories/categories.module.css";
 
 const initialOrder: OrderDetails = { customerName: "", orderType: "Pick Up" };
 
+function saleLimit(food: Food | undefined) {
+  return food?.status === "Available" ? food.quantity ?? 999999 : 0;
+}
+
 export default function BillingPage() {
   const { categories, foods, heldBill, business, money } = useWorkspace();
   const mutation = useWorkspaceMutation();
@@ -50,10 +54,11 @@ export default function BillingPage() {
   const checkoutAttempt = useRef<{ input: string; key: string } | null>(null);
 
   function updateCart(food: Pick<Food, "id" | "name" | "price">, amount: number) {
-    const stock = foods.find(({ id }) => id === food.id)?.quantity ?? 0;
+    const limit = saleLimit(foods.find(({ id }) => id === food.id));
     setCart((current) => {
       const line = current.find((item) => item.id === food.id);
-      const quantity = Math.min(stock, (line?.quantity ?? 0) + amount);
+      const nextQuantity = (line?.quantity ?? 0) + amount;
+      const quantity = amount > 0 ? Math.min(limit, nextQuantity) : nextQuantity;
       if (quantity <= 0) return current.filter(({ id }) => id !== food.id);
       if (!line) return [...current, { id: food.id, name: food.name, price: food.price, quantity }];
       return current.map((item) => item.id === food.id ? { ...item, quantity } : item);
@@ -135,7 +140,7 @@ export default function BillingPage() {
                   <div className={styles.foodFooter}>
                     <strong>{money.format(food.price)}</strong>
                     {inCart
-                      ? <QuantityControl name={food.name} quantity={inCart.quantity} limit={food.quantity} held={held} onChange={(amount) => updateCart(food, amount)} />
+                      ? <QuantityControl name={food.name} quantity={inCart.quantity} limit={saleLimit(food)} held={held} onChange={(amount) => updateCart(food, amount)} />
                       : <button className={styles.addFood} type="button" disabled={held || food.quantity === 0} onClick={() => updateCart(food, 1)} aria-label={food.quantity === 0 ? undefined : `Add ${food.name}`}>{food.quantity === 0 ? "Sold out" : <><Plus aria-hidden="true" /><span>Add</span></>}</button>}
                   </div>
                 </article>;
@@ -155,7 +160,7 @@ export default function BillingPage() {
                 return <article className={styles.cartItem} key={item.id}>
                   <span className={`${styles.cartEmoji} ${styles[food?.tone ?? ""] ?? ""}`} aria-hidden="true">{food?.emoji}</span>
                   <div className={styles.cartCopy}><strong>{item.name}</strong><span>{money.format(item.price)} each</span>
-                    <QuantityControl name={item.name} quantity={item.quantity} limit={food?.quantity ?? 0} held={held} onChange={(amount) => updateCart(item, amount)} compact />
+                    <QuantityControl name={item.name} quantity={item.quantity} limit={saleLimit(food)} held={held} onChange={(amount) => updateCart(item, amount)} compact />
                   </div>
                   <div className={styles.cartPrice}><strong>{money.format(item.price * item.quantity)}</strong>
                     <button type="button" disabled={held} onClick={() => setCart((current) => current.filter(({ id }) => id !== item.id))} aria-label={`Remove ${item.name} from bill`}><Trash2 aria-hidden="true" /></button>

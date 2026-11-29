@@ -36,7 +36,7 @@ type WorkspaceRow = {
   currency: BusinessProfile["currency"]; time_zone: BusinessProfile["timeZone"]; gst_component_bps: number; paper: 58 | 80;
 };
 type FoodRow = {
-  id: number; name: string; category_id: number; price_paise: number; quantity: number;
+  id: number; name: string; category_id: number; price_paise: number; quantity: number | null;
   status: Food["status"]; emoji: string; tone: string; version: number; image_revision: string | null;
 };
 type BillRow = {

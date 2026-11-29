@@ -11,6 +11,7 @@ export function FoodForm({ food, onSave, cancel }: {
   food?: Food; onSave: (food: Food) => Promise<void>; cancel: ReactNode;
 }) {
   const { categories, allows, owner, business } = useWorkspace();
+  const tracksStock = food?.quantity != null;
   const [image, setImage] = useState(food?.image);
   const [imageName, setImageName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -45,9 +46,13 @@ export function FoodForm({ food, onSave, cancel }: {
     const name = String(data.get("name") ?? "").trim();
     const categoryId = Number(data.get("category"));
     const price = Number(data.get("price"));
-    const quantity = Number(data.get("quantity"));
-    if (!name || !categories.some(({ id }) => id === categoryId) || !Number.isFinite(price) || price <= 0 || !Number.isSafeInteger(quantity) || quantity < 0) {
-      setError("Enter a name, category, valid price, and whole-number quantity.");
+    const quantity = tracksStock ? Number(data.get("quantity")) : null;
+    if (!name || !categories.some(({ id }) => id === categoryId) || !Number.isFinite(price) || price <= 0) {
+      setError("Enter a name, category, and valid price.");
+      return;
+    }
+    if (quantity !== null && (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > 999999)) {
+      setError("Enter a whole-number quantity between 0 and 999,999.");
       return;
     }
     setSaving(true);
@@ -75,7 +80,7 @@ export function FoodForm({ food, onSave, cancel }: {
       </span></label>
       {!categories.length && <p className="text-sm text-[var(--muted)]">Add a category before saving a food. {owner && <Link href="/categories" className="font-semibold underline">Go to categories</Link>}</p>}
       <label>Price ({business.currency})<span className={styles.priceWrap}><input required name="price" type="number" inputMode="decimal" min="0.01" max="999999.99" step="0.01" defaultValue={food?.price} placeholder="Enter price" /></span></label>
-      <label>Quantity<input name="quantity" required type="number" inputMode="numeric" min="0" max="999999" step="1" defaultValue={food?.quantity ?? 0} /></label>
+      {tracksStock && <label>Quantity<input name="quantity" required type="number" inputMode="numeric" min="0" max="999999" step="1" defaultValue={food?.quantity ?? 0} /></label>}
       <label>Status<span className={styles.selectWrap}><select name="status" defaultValue={food?.status ?? "Available"}><option>Available</option><option>Unavailable</option></select><ChevronDown aria-hidden="true" /></span></label>
     </div>
     {allows("Upload product images") && <div className={styles.imageColumn}>
