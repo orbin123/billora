@@ -14,7 +14,7 @@ import { paymentMethods, totalsFor, type Bill, type BillLine, type Food, type Or
 import styles from "./billing.module.css";
 import common from "../categories/categories.module.css";
 
-const initialOrder: OrderDetails = { customerName: "", orderType: "Pick Up" };
+const initialOrder: OrderDetails = { customerName: "", orderType: "Dine In" };
 
 function saleLimit(food: Food | undefined) {
   return food?.status === "Available" ? food.quantity ?? 999999 : 0;
@@ -258,8 +258,8 @@ function PaymentDialog({ total, order, onOrderChange, onClose, onComplete, pendi
       <label className="workspace-field">Customer name <input autoComplete="off" maxLength={80} placeholder="Optional" value={order.customerName} onChange={(event) => onOrderChange({ ...order, customerName: event.target.value })} /></label>
       <label className="workspace-field">Order type
         <select value={order.orderType} onChange={(event) => onOrderChange({ ...order, orderType: event.target.value === "Dine In" ? "Dine In" : "Pick Up" })}>
-          <option>Pick Up</option>
           <option>Dine In</option>
+          <option>Pick Up</option>
         </select>
       </label>
     </div>
