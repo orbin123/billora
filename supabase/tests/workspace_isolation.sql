@@ -9,7 +9,7 @@ insert into auth.users (id, email, email_confirmed_at, is_anonymous, raw_app_met
 insert into public.billora_workspaces (id, name)
   values ('b2222222-2222-4222-8222-222222222222', 'Other workspace');
 insert into public.billora_roles (workspace_id, id, name, permissions)
-  values ('b2222222-2222-4222-8222-222222222222', 'employee', 'Employee', array['View bills','Create bills']::public.billora_permission[]);
+  values ('b2222222-2222-4222-8222-222222222222', 'employee', 'Employee', array['View bills','Create bills','Delete bills']::public.billora_permission[]);
 insert into public.billora_members (workspace_id, auth_user_id, name, email, role_id, invite_code, invite_expires_at)
   values ('b2222222-2222-4222-8222-222222222222', 'b2222222-2222-4222-8222-222222222222', 'Other cashier', 'other@billora.invalid', 'employee', null, null);
 with category as (
@@ -36,6 +36,8 @@ declare
   lines jsonb;
   other_food integer;
   status_only_food integer;
+  status_sale_key uuid := gen_random_uuid();
+  status_sale_number bigint;
 begin
   perform set_config('request.jwt.claim.sub', owner_a::text, true);
   perform public.billora_enroll('Owner A', 'Test workspace', null);
@@ -92,6 +94,17 @@ begin
     jsonb_build_array(jsonb_build_object('id', other_food, 'quantity', 1, 'pricePaise', 10000)),
     '', 'Dine In', 'Cash', 10000, 'INR', 0);
   if checked_out.number <> 1 then raise exception 'New workspace did not get its own bill numbering'; end if;
+  begin
+    perform public.billora_purge_bills();
+    raise exception 'An employee with Delete bills permission could purge a workspace';
+  exception when insufficient_privilege then null;
+  end;
+
+  reset role;
+  if has_function_privilege('anon', 'public.billora_purge_bills()', 'EXECUTE') then
+    raise exception 'Anonymous role can call the purge function';
+  end if;
+  set local role authenticated;
 
   perform set_config('request.jwt.claim.sub', staff::text, true);
   begin
@@ -148,7 +161,8 @@ begin
   insert into public.billora_foods (workspace_id, category_id, name, price_paise, status)
     values (ws_a, category, 'Status-only meal', 10000, 'Available') returning id into status_only_food;
   lines := jsonb_build_array(jsonb_build_object('id', status_only_food, 'quantity', 3, 'pricePaise', 10000));
-  select * into checked_out from public.billora_checkout(gen_random_uuid(), lines, '', 'Dine In', 'Card', null, 'INR', 250);
+  select * into checked_out from public.billora_checkout(status_sale_key, lines, '', 'Dine In', 'Card', null, 'INR', 250);
+  status_sale_number := checked_out.number;
   if checked_out.subtotal_paise <> 30000 or
     (select quantity from public.billora_foods where id = status_only_food) is not null then
     raise exception 'Status-only checkout did not sell without adjusting stock';
@@ -160,6 +174,43 @@ begin
   exception when sqlstate 'P0001' then
     if sqlerrm not like 'An item is unavailable%' then raise; end if;
   end;
+
+  reset role;
+  update public.billora_bills set business_day = business_day - 1
+    where workspace_id = ws_a and checkout_id = sale_key;
+  insert into public.billora_held_bills (member_id, draft) values (employee, '{"customerName":"Keep this draft"}');
+  set local role authenticated;
+  perform public.billora_purge_bills();
+
+  reset role;
+  if exists (select 1 from public.billora_bills where workspace_id = ws_a) or
+    (select count(*) from public.billora_bills where workspace_id = ws_b) <> 1 then
+    raise exception 'Bulk reset retained bills or deleted bills from a different workspace';
+  end if;
+  if not exists (select 1 from public.billora_held_bills where member_id = employee) or
+    not exists (select 1 from public.billora_members where id = employee and active) or
+    not exists (select 1 from public.billora_foods where id = food and quantity = 0) or
+    not exists (select 1 from public.billora_categories where id = category) or
+    not exists (select 1 from public.billora_workspaces where id = ws_a and gst_component_bps = 250) then
+    raise exception 'Bulk reset modified non-bill data';
+  end if;
+
+  set local role authenticated;
+  perform public.billora_purge_bills();
+  if (public.billora_report('Today')->>'count')::integer <> 0 then
+    raise exception 'Bulk reset retained sales in reports';
+  end if;
+  update public.billora_foods set status = 'Available' where id = status_only_food;
+  begin
+    perform public.billora_checkout(status_sale_key, lines, '', 'Dine In', 'Card', null, 'INR', 250);
+    raise exception 'Retry recreated a purged checkout';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like 'This checkout reference is unavailable%' then raise; end if;
+  end;
+  select * into checked_out from public.billora_checkout(gen_random_uuid(), lines, '', 'Dine In', 'Card', null, 'INR', 250);
+  if checked_out.number <> status_sale_number + 1 then
+    raise exception 'Bulk reset or checkout retry changed the bill sequence';
+  end if;
 
   update public.billora_members set active = false where id = employee;
 

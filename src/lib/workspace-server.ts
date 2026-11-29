@@ -302,6 +302,12 @@ export async function mutateWorkspace(action: WorkspaceAction) {
       checkDatabase(error);
       return {};
     }
+    case "purge-bills": {
+      if (role.id !== "manager") throw new ApiError(403, "Only the workspace owner can delete all bills.");
+      const { error } = await client.rpc("billora_purge_bills");
+      checkDatabase(error);
+      return {};
+    }
     case "paper":
       await expectRow(client.from("billora_workspaces").update({ paper: action.width }).eq("id", workspace).select("id").maybeSingle());
       return {};
