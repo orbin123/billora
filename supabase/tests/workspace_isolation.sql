@@ -35,6 +35,7 @@ declare
   sale_key uuid := gen_random_uuid();
   lines jsonb;
   other_food integer;
+  status_only_food integer;
 begin
   perform set_config('request.jwt.claim.sub', owner_a::text, true);
   perform public.billora_enroll('Owner A', 'Test workspace', null);
@@ -144,6 +145,22 @@ begin
   if (public.billora_report('Today')->>'count')::integer <> 0 or exists (select 1 from public.billora_bills) then
     raise exception 'Deleted bill still appears';
   end if;
+  insert into public.billora_foods (workspace_id, category_id, name, price_paise, status)
+    values (ws_a, category, 'Status-only meal', 10000, 'Available') returning id into status_only_food;
+  lines := jsonb_build_array(jsonb_build_object('id', status_only_food, 'quantity', 3, 'pricePaise', 10000));
+  select * into checked_out from public.billora_checkout(gen_random_uuid(), lines, '', 'Dine In', 'Card', null, 'INR', 250);
+  if checked_out.subtotal_paise <> 30000 or
+    (select quantity from public.billora_foods where id = status_only_food) is not null then
+    raise exception 'Status-only checkout did not sell without adjusting stock';
+  end if;
+  update public.billora_foods set status = 'Unavailable' where id = status_only_food;
+  begin
+    perform public.billora_checkout(gen_random_uuid(), lines, '', 'Dine In', 'Card', null, 'INR', 250);
+    raise exception 'Checkout accepted an unavailable status-only food';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like 'An item is unavailable%' then raise; end if;
+  end;
+
   update public.billora_members set active = false where id = employee;
 
   perform set_config('request.jwt.claim.sub', staff::text, true);

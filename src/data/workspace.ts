@@ -18,7 +18,7 @@ export type Food = {
   name: string;
   categoryId: number;
   price: number;
-  quantity: number;
+  quantity: number | null;
   status: "Available" | "Unavailable";
   emoji: string;
   tone: string;
@@ -27,7 +27,7 @@ export type Food = {
 };
 
 export type PaymentMethod = (typeof paymentMethods)[number];
-export type BillLine = Pick<Food, "id" | "name" | "price" | "quantity">;
+export type BillLine = Pick<Food, "id" | "name" | "price"> & { quantity: number };
 export type OrderDetails = { customerName: string; orderType: "Pick Up" | "Dine In" };
 export type HeldBill = OrderDetails & { lines: BillLine[] };
 export type Bill = OrderDetails & ReturnType<typeof totalsFor> & {

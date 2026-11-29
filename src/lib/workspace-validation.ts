@@ -36,7 +36,7 @@ export const workspaceAction = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("save-category"), id: id.optional(), name: name(60), status: z.enum(["Active", "Inactive"]) }),
   z.object({ kind: z.literal("remove-category"), id }),
   z.object({ kind: z.literal("save-food"), food: z.object({
-    id: int(0, 2147483647), version: id.optional(), name: name(80), categoryId: id, price, quantity,
+    id: int(0, 2147483647), version: id.optional(), name: name(80), categoryId: id, price, quantity: quantity.nullable(),
     status: z.enum(["Available", "Unavailable"]), emoji: text(16), tone: tags,
     image: z.string().max(2796250).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
   }) }),

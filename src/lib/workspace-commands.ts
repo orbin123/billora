@@ -1,10 +1,10 @@
 import type { BusinessProfile } from "@/data/business-profile";
-import type { Category, Employee, Food, HeldBill, OrderDetails, PaymentMethod, Role } from "@/data/workspace";
+import type { BillLine, Category, Employee, Food, HeldBill, OrderDetails, PaymentMethod, Role } from "@/data/workspace";
 import type { reportPermissions } from "@/data/workspace-rules";
 
 export type Checkout = OrderDetails & {
   key: string;
-  lines: Pick<Food, "id" | "quantity" | "price">[];
+  lines: Omit<BillLine, "name">[];
   payment: PaymentMethod;
   received?: number;
   currency: BusinessProfile["currency"];
