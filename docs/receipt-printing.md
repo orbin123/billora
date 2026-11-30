@@ -1,6 +1,6 @@
 # Receipt printing on a Windows counter
 
-Billora sends the customer receipt followed by the kitchen order ticket (KOT) in one print job. The KOT starts on a new page. Chrome can send both to the Windows default printer without operator interaction. The printer needs to be installed and available to the computer. The Epson TM-T82X and RP327 thermal printers use their Windows printer drivers. The RP327 can print across 72 mm of an 80 mm roll. [RP327 specifications](https://rugtek.com/wp-content/uploads/2025/11/RP-327.pdf) · [Rongta RP327 Windows driver](https://www.rongtatech.com/download/)
+Billora sends the customer receipt and kitchen order ticket (KOT) as separate print jobs. The KOT waits in Billora until the cashier removes the customer receipt and confirms. With silent printing enabled, Chrome sends each job to the Windows default printer. The Epson TM-T82X and RP327 thermal printers use their Windows printer drivers. The RP327 can print across 72 mm of an 80 mm roll. [RP327 specifications](https://rugtek.com/wp-content/uploads/2025/11/RP-327.pdf) · [Rongta RP327 Windows driver](https://www.rongtatech.com/download/)
 
 ## Set up the counter once
 
@@ -8,7 +8,8 @@ Billora sends the customer receipt followed by the kitchen order ticket (KOT) in
 2. Update Chrome to version 144 or later. Have the Windows administrator enable the policies below on the counter computer. These Chrome policies also affect print requests from other sites, so apply them on the counter computer where the receipt printer should receive those jobs.
 3. Open `chrome://policy` and click **Reload policies**. Confirm `SilentPrintingEnabled` and `PrintPreviewUseSystemDefaultPrinter` both show `true` with status **OK**. Restart Chrome if needed.
 4. In Billora, open **New bill → Printer setup** or **Settings → Receipt printing**, then choose **Print test receipt**. Confirm the test comes out on the default printer without requiring any action in Chrome, with both ends of the horizontal rule visible. Select **It printed without a dialog**. Repeat the Billora confirmation if you change browser profiles or clear site data.
-5. At checkout, leave **Print receipt and KOT** selected to automatically print both after the bill is saved. Uncheck it to skip automatic printing for that sale. Use the print action on the payment confirmation or in Bills to print both manually.
+5. At checkout, leave **Print customer receipt after payment** selected to send the receipt when payment is saved and automatic printing is on. To start the sequence manually, select **Print customer receipt** on the payment confirmation or in Bills.
+6. Take the customer receipt from the printer. Select **Receipt removed, print KOT** to send the kitchen ticket as its own job. If you close the bill while its KOT is queued, reopen it in Bills in the same browser tab to finish printing.
 
 ### Chrome policies for the Windows administrator
 
