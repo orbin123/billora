@@ -81,6 +81,18 @@
 .final > strong > :last-child { white-space: nowrap; }
 .licence { border-top: 1px solid currentColor; padding-top: .48em; line-height: 1.25; }
 
+.kitchenHeader {
+  margin-bottom: .55em;
+  text-align: center;
+  break-after: avoid-page;
+}
+
+.kitchenTicket .items thead { border-block-start: 1px dotted currentColor; border-block-end: 0; }
+.kitchenTicket .items :is(th, td):first-child { width: auto; }
+.kitchenTicket .items th { vertical-align: bottom; }
+.kitchenTicket .items td:first-child { font-weight: 700; }
+.kitchenTicket .items th:nth-child(2) { text-align: left; }
+
 .printOnly { display: none; }
 
 @media print {
@@ -121,4 +133,5 @@
   .printOnly .receipt[data-paper="80"] { font-size: 10pt; }
   .printOnly .business > strong, .printOnly .final > strong { font-size: 1.22em; }
   .printOnly .receipt[data-paper="58"] .items { font-size: 8pt; }
+  .printOnly .kitchenTicket { break-before: page; }
 }

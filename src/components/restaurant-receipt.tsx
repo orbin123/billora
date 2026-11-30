@@ -2,15 +2,23 @@ import { currencyFormatter } from "@/data/business-profile";
 import { billLineKey, billLineLabel, type Bill } from "@/data/workspace";
 import styles from "./restaurant-receipt.module.css";
 
-export function RestaurantReceipt({ bill, paper }: { bill: Bill; paper: 58 | 80 }) {
+function receiptMetadata(bill: Bill) {
   const date = new Date(bill.createdAt);
-  const { business: businessProfile } = bill;
-  const { timeZone, currency } = businessProfile;
-  const money = currencyFormatter(currency);
+  const { timeZone } = bill.business;
   const receiptDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "numeric", year: "2-digit", timeZone });
   const receiptTime = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
+  return {
+    date: receiptDate.format(date),
+    time: receiptTime.format(date),
+    number: bill.id.replace(/^BILL-/, ""),
+  };
+}
+
+export function RestaurantReceipt({ bill, paper }: { bill: Bill; paper: 58 | 80 }) {
+  const { date, time, number } = receiptMetadata(bill);
+  const { business: businessProfile } = bill;
+  const money = currencyFormatter(businessProfile.currency);
   const totalQuantity = bill.lines.reduce((sum, line) => sum + line.quantity, 0);
-  const billNumber = bill.id.replace(/^BILL-/, "");
   const taxRate = ` (${bill.gstRate}%)`;
 
   return (
@@ -24,11 +32,11 @@ export function RestaurantReceipt({ bill, paper }: { bill: Bill; paper: 58 | 80 
       <div className={styles.customer}>Name: {bill.customerName}</div>
       <div className={styles.metadata}>
         <div className={styles.metadataPair}>
-          <span>Date: <time dateTime={bill.createdAt}>{receiptDate.format(date)}</time></span>
+          <span>Date: <time dateTime={bill.createdAt}>{date}</time></span>
           <strong>{bill.orderType}</strong>
         </div>
-        <div>{receiptTime.format(date)}</div>
-        <div className={styles.metadataPair}><span>Cashier: {bill.cashier}</span><span>Bill No.: {billNumber}</span></div>
+        <div>{time}</div>
+        <div className={styles.metadataPair}><span>Cashier: {bill.cashier}</span><span>Bill No.: {number}</span></div>
       </div>
 
       <table className={styles.items} aria-label="Billed items">
@@ -58,6 +66,32 @@ export function RestaurantReceipt({ bill, paper }: { bill: Bill; paper: 58 | 80 
         {businessProfile.fssaiLicense && <div>FSSAI licence {businessProfile.fssaiLicense}</div>}
         <div>Thanks</div>
       </div>
+    </article>
+  );
+}
+
+export function KitchenOrderTicket({ bill, paper }: { bill: Bill; paper: 58 | 80 }) {
+  const { date, time, number } = receiptMetadata(bill);
+
+  return (
+    <article className={`${styles.receipt} ${styles.kitchenTicket}`} data-paper={paper} aria-label="Kitchen order ticket">
+      <header className={styles.kitchenHeader}>
+        <time dateTime={bill.createdAt}>{date} {time}</time>
+        <div>KOT - {number}</div>
+        <strong>{bill.orderType}</strong>
+      </header>
+      <table className={styles.items} aria-label="Kitchen items">
+        <thead><tr><th scope="col">Item</th><th scope="col">Special<br />Note</th><th scope="col">Qty.</th></tr></thead>
+        <tbody>
+          {bill.lines.map((line) => (
+            <tr key={billLineKey(line)}>
+              <td>{line.name}{line.optionName && <div>[{line.optionName}]</div>}</td>
+              <td />
+              <td>{line.quantity}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </article>
   );
 }
