@@ -7,8 +7,7 @@ import { useListPage } from "@/lib/use-list-page";
 import { useWorkspaceMutation } from "@/lib/use-workspace-mutation";
 import { useWorkspace } from "@/components/workspace-provider";
 import { DevicePrinterSetup } from "@/components/device-printer-setup";
-import { ReceiptPrintContent } from "@/components/receipt-print-content";
-import { RestaurantReceipt } from "@/components/restaurant-receipt";
+import { BillPrintContent } from "@/components/receipt-print-content";
 import { Button } from "@/components/ui/button";
 import { listPreviewSize, ListToggle } from "@/components/insight-list";
 import { ListPagination } from "@/components/list-pagination";
@@ -316,7 +315,7 @@ function PaymentSuccess({ bill, printReceipt, onNewBill }: { bill: Bill; printRe
   const attempted = useRef(false);
   const money = currencyFormatter(bill.business.currency);
 
-  function printSavedReceipt() {
+  function printSavedBill() {
     try {
       window.print();
       setPrintStatus("requested");
@@ -328,7 +327,7 @@ function PaymentSuccess({ bill, printReceipt, onNewBill }: { bill: Bill; printRe
   const printAfterSave = useEffectEvent(() => {
     if (!canPrint || !printReceipt || attempted.current) return;
     attempted.current = true;
-    if (automaticReceiptPrintingEnabled()) printSavedReceipt();
+    if (automaticReceiptPrintingEnabled()) printSavedBill();
     else setPrintStatus("setup");
   });
 
@@ -357,16 +356,16 @@ function PaymentSuccess({ bill, printReceipt, onNewBill }: { bill: Bill; printRe
         {bill.change !== undefined && <div><dt>Change to return</dt><dd>{money.format(bill.change)}</dd></div>}
       </dl>
       {canPrint && <div className="mt-3 grid justify-items-center gap-2 text-center text-sm">
-        {printStatus === "setup" && <p role="status">Automatic printing is off. Print this receipt below, then open Printer setup on the New bill page.</p>}
+        {printStatus === "setup" && <p role="status">Automatic printing is off. Print the receipt and KOT below, then open Printer setup on the New bill page.</p>}
         {printStatus === "failed" && <p className="text-rose-800" role="alert">Bill saved. Couldn’t start printing.</p>}
         {printStatus === "requested" && <p role="status">Print requested. Check the receipt printer.</p>}
-        <Button type="button" variant="outline" onClick={() => { attempted.current = true; printSavedReceipt(); }}>
-          <Printer aria-hidden="true" /> {printStatus === "requested" ? "Reprint receipt" : "Print receipt"}
+        <Button type="button" variant="outline" onClick={() => { attempted.current = true; printSavedBill(); }}>
+          <Printer aria-hidden="true" /> {printStatus === "requested" ? "Reprint receipt and KOT" : "Print receipt and KOT"}
         </Button>
       </div>}
       <button className={styles.completePayment} type="button" onClick={onNewBill}><Plus aria-hidden="true" /> New bill</button>
     </WorkspaceDialog>
-    {canPrint && <ReceiptPrintContent><RestaurantReceipt bill={bill} paper={paper} /></ReceiptPrintContent>}
+    {canPrint && <BillPrintContent bill={bill} paper={paper} />}
   </>;
 }
 
@@ -424,7 +423,7 @@ function PaymentDialog({ total, order, onOrderChange, onClose, onComplete, pendi
     {error && <p className="mt-3 text-sm text-rose-800" role="alert">{error}</p>}
     {canPrint && <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
       <input className="size-4 accent-[var(--brand)]" type="checkbox" checked={printReceipt} disabled={pending} onChange={(event) => setPrintReceipt(event.target.checked)} />
-      Print receipt
+      Print receipt and KOT
     </label>}
     <button className={styles.completePayment} type="button" disabled={!valid || pending} onClick={() => onComplete(method, canPrint && printReceipt, cash ? Number(received) : undefined)}><CheckCircle2 /> {pending ? "Saving bill…" : "Complete payment"}</button>
   </WorkspaceDialog>;

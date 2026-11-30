@@ -5,8 +5,7 @@ import { Printer, X } from "lucide-react";
 import { currencyFormatter } from "@/data/business-profile";
 import { billLineKey, billLineLabel, type Bill } from "@/data/workspace";
 import { InsightRows } from "./insight-panel";
-import { RestaurantReceipt } from "./restaurant-receipt";
-import { ReceiptPrintContent } from "./receipt-print-content";
+import { BillPrintContent } from "./receipt-print-content";
 import { Button } from "./ui/button";
 import { WorkspaceDialog } from "./workspace-dialog";
 import { useWorkspace } from "./workspace-provider";
@@ -72,9 +71,9 @@ export function BillDetailsDialog({ bill, onClose }: { bill: Bill; onClose: () =
       <footer className={styles.footer}>
         {printError && <p role="alert">Couldn’t print. Check the printer and try again.</p>}
         <Button type="button" variant="outline" onClick={onClose}>Done</Button>
-        {canPrint && <Button type="button" onClick={printBill}><Printer size={16} aria-hidden="true" /> Print receipt</Button>}
+        {canPrint && <Button type="button" onClick={printBill}><Printer size={16} aria-hidden="true" /> Print receipt and KOT</Button>}
       </footer>
     </WorkspaceDialog>
-    {canPrint && <ReceiptPrintContent><RestaurantReceipt bill={bill} paper={paper} /></ReceiptPrintContent>}
+    {canPrint && <BillPrintContent bill={bill} paper={paper} />}
   </>;
 }
