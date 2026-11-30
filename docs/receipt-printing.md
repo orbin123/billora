@@ -1,13 +1,13 @@
 # Receipt printing on a Windows counter
 
-Billora sends the saved receipt to Chrome when **Print receipt** is selected and automatic printing is enabled in that browser. Chrome can send it to the Windows default printer without operator interaction. The printer needs to be installed and available to the computer. The Epson TM-T82X pilot uses the existing USB connection and Windows printer driver.
+Billora sends the saved receipt to Chrome when **Print receipt** is selected and automatic printing is enabled in that browser. Chrome can send it to the Windows default printer without operator interaction. The printer needs to be installed and available to the computer. The Epson TM-T82X and RP327 thermal printers use their Windows printer drivers. The RP327 can print across 72 mm of an 80 mm roll. [RP327 specifications](https://rugtek.com/wp-content/uploads/2025/11/RP-327.pdf) · [Rongta RP327 Windows driver](https://www.rongtatech.com/download/)
 
 ## Set up the counter once
 
-1. In Windows **Settings → Bluetooth & devices → Printers & scanners**, select the receipt printer. If needed, turn off **Let Windows manage my default printer** so you can set the Epson as the default. Set the correct roll width in the Epson driver's printing preferences. The workspace owner sets the matching width under **Settings → Receipt printing** in Billora.
-2. Update Chrome to version 144 or later. Have the Windows administrator enable the policies below on the counter computer. These Chrome policies also affect print requests from other sites, so apply them on the counter computer where the Epson should receive those jobs.
+1. Connect the receipt printer and install the driver supplied by its manufacturer or vendor. In Windows **Settings → Bluetooth & devices → Printers & scanners**, set the receipt printer as the default. If needed, turn off **Let Windows manage my default printer**. For the 80 mm roll, save **80 × 297 mm** in the driver’s printing preferences. The workspace owner selects **80 mm** under **Settings → Receipt printing** in Billora. Use **100% / Actual size** if the driver or Chrome exposes a scale setting. Reset any custom scale left over from the pilot.
+2. Update Chrome to version 144 or later. Have the Windows administrator enable the policies below on the counter computer. These Chrome policies also affect print requests from other sites, so apply them on the counter computer where the receipt printer should receive those jobs.
 3. Open `chrome://policy` and click **Reload policies**. Confirm `SilentPrintingEnabled` and `PrintPreviewUseSystemDefaultPrinter` both show `true` with status **OK**. Restart Chrome if needed.
-4. In Billora, open **New bill → Printer setup** or **Settings → Receipt printing**, then choose **Print test receipt**. Confirm the test comes out on the Epson at the correct width without requiring any action in Chrome. Select **It printed without a dialog**. Repeat the Billora confirmation if you change browser profiles or clear site data.
+4. In Billora, open **New bill → Printer setup** or **Settings → Receipt printing**, then choose **Print test receipt**. Confirm the test comes out on the default printer without requiring any action in Chrome, with both ends of the horizontal rule visible. Select **It printed without a dialog**. Repeat the Billora confirmation if you change browser profiles or clear site data.
 5. At checkout, leave **Print receipt** selected to send the receipt after the bill is saved. Uncheck it to skip printing. To print a saved bill again, use the receipt action on the payment confirmation or in Bills.
 
 ### Chrome policies for the Windows administrator
@@ -25,4 +25,4 @@ New-ItemProperty -Path $billoraChromePolicy -Name PrintPreviewUseSystemDefaultPr
 
 ## If a receipt does not come out
 
-Billora can tell that it asked Chrome to print. Check the Epson and the Windows print queue to see whether the job is waiting. After checking the queue, reprint the saved receipt if needed. Choose **Turn off automatic printing** in Billora to stop automatic requests in that browser. To restore the normal Chrome print dialog across sites, have the administrator disable the `SilentPrintingEnabled` policy through the same method used to enable it.
+Billora can tell that it asked Chrome to print. Check the receipt printer and the Windows print queue to see whether the job is waiting. After checking the queue, reprint the saved receipt if needed. Choose **Turn off automatic printing** in Billora to stop automatic requests in that browser. To restore the normal Chrome print dialog across sites, have the administrator disable the `SilentPrintingEnabled` policy through the same method used to enable it.
