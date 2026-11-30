@@ -133,5 +133,4 @@
   .printOnly .receipt[data-paper="80"] { font-size: 10pt; }
   .printOnly .business > strong, .printOnly .final > strong { font-size: 1.22em; }
   .printOnly .receipt[data-paper="58"] .items { font-size: 8pt; }
-  .printOnly .kitchenTicket { break-before: page; }
 }

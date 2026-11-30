@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Banknote, Check, CheckCircle2, ChevronLeft, ChevronRight, CookingPot, CreditCard, Menu, Minus, Plus, Printer, ReceiptText, Search, ShoppingBag, Smartphone, Trash2, UtensilsCrossed, X } from "lucide-react";
-import { automaticReceiptPrintingEnabled } from "@/lib/receipt-printing";
 import { useListPage } from "@/lib/use-list-page";
 import { useWorkspaceMutation } from "@/lib/use-workspace-mutation";
 import { useWorkspace } from "@/components/workspace-provider";
 import { DevicePrinterSetup } from "@/components/device-printer-setup";
-import { BillPrintContent } from "@/components/receipt-print-content";
+import { BillPrintActions } from "@/components/bill-print-actions";
 import { Button } from "@/components/ui/button";
 import { listPreviewSize, ListToggle } from "@/components/insight-list";
 import { ListPagination } from "@/components/list-pagination";
@@ -309,35 +308,11 @@ function CategoryFilters({ categories, selected, onSelect }: {
 }
 
 function PaymentSuccess({ bill, printReceipt, onNewBill }: { bill: Bill; printReceipt: boolean; onNewBill: () => void }) {
-  const { paper, allows } = useWorkspace();
+  const { allows } = useWorkspace();
   const canPrint = allows("Print bills");
-  const [printStatus, setPrintStatus] = useState<"idle" | "setup" | "requested" | "failed">("idle");
-  const attempted = useRef(false);
   const money = currencyFormatter(bill.business.currency);
 
-  function printSavedBill() {
-    try {
-      window.print();
-      setPrintStatus("requested");
-    } catch {
-      setPrintStatus("failed");
-    }
-  }
-
-  const printAfterSave = useEffectEvent(() => {
-    if (!canPrint || !printReceipt || attempted.current) return;
-    attempted.current = true;
-    if (automaticReceiptPrintingEnabled()) printSavedBill();
-    else setPrintStatus("setup");
-  });
-
-  useEffect(() => {
-    if (!canPrint || !printReceipt) return;
-    const frame = requestAnimationFrame(() => printAfterSave());
-    return () => cancelAnimationFrame(frame);
-  }, [canPrint, printReceipt]);
-
-  return <>
+  return (
     <WorkspaceDialog titleId="payment-success-title" onClose={onNewBill} className={styles.successModal}>
       <header className={styles.successHeader}>
         <span className={styles.successIcon}><Check aria-hidden="true" /></span>
@@ -355,18 +330,10 @@ function PaymentSuccess({ bill, printReceipt, onNewBill }: { bill: Bill; printRe
         {bill.received !== undefined && <div><dt>Cash received</dt><dd>{money.format(bill.received)}</dd></div>}
         {bill.change !== undefined && <div><dt>Change to return</dt><dd>{money.format(bill.change)}</dd></div>}
       </dl>
-      {canPrint && <div className="mt-3 grid justify-items-center gap-2 text-center text-sm">
-        {printStatus === "setup" && <p role="status">Automatic printing is off. Print the receipt and KOT below, then open Printer setup on the New bill page.</p>}
-        {printStatus === "failed" && <p className="text-rose-800" role="alert">Bill saved. Couldn’t start printing.</p>}
-        {printStatus === "requested" && <p role="status">Print requested. Check the receipt printer.</p>}
-        <Button type="button" variant="outline" onClick={() => { attempted.current = true; printSavedBill(); }}>
-          <Printer aria-hidden="true" /> {printStatus === "requested" ? "Reprint receipt and KOT" : "Print receipt and KOT"}
-        </Button>
-      </div>}
+      {canPrint && <div className="mt-3"><BillPrintActions key={bill.id} bill={bill} autoPrintReceipt={printReceipt} /></div>}
       <button className={styles.completePayment} type="button" onClick={onNewBill}><Plus aria-hidden="true" /> New bill</button>
     </WorkspaceDialog>
-    {canPrint && <BillPrintContent bill={bill} paper={paper} />}
-  </>;
+  );
 }
 
 function QuantityControl({ name, quantity, limit, held, onChange, compact }: {
@@ -423,7 +390,7 @@ function PaymentDialog({ total, order, onOrderChange, onClose, onComplete, pendi
     {error && <p className="mt-3 text-sm text-rose-800" role="alert">{error}</p>}
     {canPrint && <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
       <input className="size-4 accent-[var(--brand)]" type="checkbox" checked={printReceipt} disabled={pending} onChange={(event) => setPrintReceipt(event.target.checked)} />
-      Print receipt and KOT
+      Print customer receipt after payment
     </label>}
     <button className={styles.completePayment} type="button" disabled={!valid || pending} onClick={() => onComplete(method, canPrint && printReceipt, cash ? Number(received) : undefined)}><CheckCircle2 /> {pending ? "Saving bill…" : "Complete payment"}</button>
   </WorkspaceDialog>;

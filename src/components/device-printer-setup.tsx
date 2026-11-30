@@ -52,7 +52,7 @@ export function DevicePrinterSetup() {
   }
 
   return <div className="mt-4 grid gap-3 text-sm">
-    <p role="status">{enabled ? "Automatic printing is enabled in this browser." : "Automatic printing is off in this browser."}</p>
+    <p role="status">{enabled ? "Automatic customer receipt printing is on in this browser." : "Automatic customer receipt printing is off in this browser."}</p>
     <details className="rounded-xl border border-[var(--border)] px-3">
       <summary className="min-h-11 cursor-pointer py-3 font-semibold">Set up silent printing in Chrome</summary>
       <ol className="list-decimal space-y-2 pb-3 pl-5 text-[var(--muted)]">

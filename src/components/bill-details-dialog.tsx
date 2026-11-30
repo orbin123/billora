@@ -1,35 +1,24 @@
 "use client";
 
-import { useState } from "react";
-import { Printer, X } from "lucide-react";
+import { X } from "lucide-react";
 import { currencyFormatter } from "@/data/business-profile";
 import { billLineKey, billLineLabel, type Bill } from "@/data/workspace";
+import { BillPrintActions } from "./bill-print-actions";
 import { InsightRows } from "./insight-panel";
-import { BillPrintContent } from "./receipt-print-content";
 import { Button } from "./ui/button";
 import { WorkspaceDialog } from "./workspace-dialog";
 import { useWorkspace } from "./workspace-provider";
 import styles from "./bill-details-dialog.module.css";
 
 export function BillDetailsDialog({ bill, onClose }: { bill: Bill; onClose: () => void }) {
-  const { paper, allows } = useWorkspace();
+  const { allows } = useWorkspace();
   const canPrint = allows("Print bills");
-  const [printError, setPrintError] = useState(false);
   const money = currencyFormatter(bill.business.currency);
   const time = new Intl.DateTimeFormat("en-IN", {
     dateStyle: "medium", timeStyle: "short", timeZone: bill.business.timeZone,
   });
 
-  function printBill() {
-    setPrintError(false);
-    try {
-      window.print();
-    } catch {
-      setPrintError(true);
-    }
-  }
-
-  return <>
+  return (
     <WorkspaceDialog titleId="bill-details-title" onClose={onClose} className={styles.dialog}>
       <header className={styles.header}>
         <div><p>Bill details</p><h2 id="bill-details-title">{bill.id}</h2></div>
@@ -69,11 +58,9 @@ export function BillDetailsDialog({ bill, onClose }: { bill: Bill; onClose: () =
         </dl>
       </div>
       <footer className={styles.footer}>
-        {printError && <p role="alert">Couldn’t print. Check the printer and try again.</p>}
+        {canPrint && <div className="w-full"><BillPrintActions key={bill.id} bill={bill} /></div>}
         <Button type="button" variant="outline" onClick={onClose}>Done</Button>
-        {canPrint && <Button type="button" onClick={printBill}><Printer size={16} aria-hidden="true" /> Print receipt and KOT</Button>}
       </footer>
     </WorkspaceDialog>
-    {canPrint && <BillPrintContent bill={bill} paper={paper} />}
-  </>;
+  );
 }
