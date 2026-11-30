@@ -56,7 +56,7 @@ export function DevicePrinterSetup() {
     <details className="rounded-xl border border-[var(--border)] px-3">
       <summary className="min-h-11 cursor-pointer py-3 font-semibold">Set up silent printing in Chrome</summary>
       <ol className="list-decimal space-y-2 pb-3 pl-5 text-[var(--muted)]">
-        <li>Connect your receipt printer in Windows and set it as the default printer. Match its paper width to your receipt width.</li>
+        <li>Install your receipt printer’s Windows driver and set it as the default printer. For an 80 mm roll, choose 80 × 297 mm at actual size and set Billora’s receipt width to 80 mm.</li>
         <li>In Chrome 144 or later, have your computer administrator enable the <code>SilentPrintingEnabled</code> and <code>PrintPreviewUseSystemDefaultPrinter</code> policies. They apply to printing from other sites in Chrome too.</li>
         <li>Print a test receipt below. Enable automatic printing when the receipt comes out on the correct printer without a print dialog.</li>
       </ol>
@@ -71,7 +71,7 @@ export function DevicePrinterSetup() {
     {error && <p className={settingsStyles.feedback} data-error role="alert">{error}</p>}
     {showTestReceipt && <ReceiptPrintContent>
       <article className={receiptStyles.receipt} data-paper={paper}>
-        <header className={receiptStyles.business}><strong>Billora</strong><div>Printer test</div></header>
+        <header className={receiptStyles.business}><strong>Billora</strong><div>{paper} mm printer test</div></header>
         <div className={receiptStyles.licence}>Test only. No payment taken.</div>
       </article>
     </ReceiptPrintContent>}

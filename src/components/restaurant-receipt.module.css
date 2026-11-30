@@ -7,7 +7,7 @@
   border-radius: 4px;
   background: #fff;
   color: #171a17;
-  font-family: ui-monospace, "Courier New", monospace;
+  font-family: Arial, "Segoe UI", sans-serif;
   font-size: 12px;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
@@ -45,7 +45,7 @@
 }
 
 .metadataPair > :first-child { min-width: 0; }
-.metadataPair > :last-child { flex-shrink: 0; }
+.metadataPair > :last-child { flex-shrink: 0; text-align: right; }
 
 .items {
   width: 100%;
@@ -57,7 +57,7 @@
 .items thead { border-block: 1px solid currentColor; }
 .items th, .items td { padding: .33em 0 .33em .4em; vertical-align: top; }
 .items th:first-child, .items td:first-child { width: 100%; padding-inline-start: 0; }
-.items th { font-weight: 500; }
+.items th { font-weight: 700; }
 .items th:not(:first-child), .items td:not(:first-child) { width: 1%; text-align: right; white-space: nowrap; }
 .items tbody tr { break-inside: avoid; }
 
@@ -85,6 +85,7 @@
 
 @media print {
   @page billora-receipt { margin: 0; }
+  @page billora-receipt-80 { size: 80mm 297mm; margin: 0; }
 
   body:has(.printOnly) > :not(.printOnly) { display: none !important; }
 
@@ -103,6 +104,8 @@
     page: billora-receipt;
   }
 
+  .printOnly:has(> .receipt[data-paper="80"]) { page: billora-receipt-80; }
+
   .printOnly .receipt {
     width: var(--ink-width);
     max-width: 100%;
@@ -111,9 +114,12 @@
     border: 0;
     border-radius: 0;
     color: #000;
-    font-size: 7.5pt;
-    line-height: 1.26;
+    font-size: 8.5pt;
+    font-weight: 700;
+    line-height: 1.24;
   }
 
-  .printOnly .receipt[data-paper="58"] .metadata { font-size: .94em; }
+  .printOnly .receipt[data-paper="80"] { font-size: 10.5pt; }
+  .printOnly .business > strong, .printOnly .final > strong { font-size: 1.22em; }
+  .printOnly .receipt[data-paper="58"] .items { font-size: 8pt; }
 }
