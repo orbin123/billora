@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { currencies, timeZones } from "@/data/business-profile";
+import { maxMenuOptions } from "@/data/workspace";
 import { allPermissions, paymentMethods } from "@/data/workspace-rules";
 import { ApiError } from "./api-response";
 
@@ -16,11 +17,18 @@ const tags = z.enum(["rice", "curry", "fish", "bread", "drink", "special"]);
 const currency = z.enum(currencies);
 const gstComponentRate = z.number().min(0).max(50);
 const order = { customerName: text(120), orderType: z.enum(["Pick Up", "Dine In"]) };
-const line = z.object({ id, price, quantity: int(1, 999999) });
+const optionId = z.uuid().transform((value) => value.toLowerCase());
+const optionName = name(40);
+const categoryOptions = z.array(z.object({ id: optionId, name: optionName })).max(maxMenuOptions)
+  .refine((options) => new Set(options.map(({ id }) => id)).size === options.length
+    && new Set(options.map(({ name }) => name.toLowerCase())).size === options.length);
+const foodOptions = z.array(z.object({ id: optionId, price, name: optionName.optional() })).max(maxMenuOptions)
+  .refine((options) => new Set(options.map(({ id }) => id)).size === options.length);
+const line = z.object({ id, price, quantity: int(1, 999999), optionId: optionId.optional() });
 
 export const holdDraft = z.object({
   ...order,
-  lines: z.array(line.extend({ name: name(80) })).min(1).max(200),
+  lines: z.array(line.extend({ name: name(80), optionName: optionName.optional() })).min(1).max(200),
 });
 
 const email = z.email().max(254).transform((value) => value.toLowerCase());
@@ -33,11 +41,11 @@ export const authRequest = z.union([
   z.object({ kind: z.literal("signout") }),
 ]);
 export const workspaceAction = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("save-category"), id: id.optional(), name: name(60), status: z.enum(["Active", "Inactive"]) }),
+  z.object({ kind: z.literal("save-category"), id: id.optional(), name: name(60), status: z.enum(["Active", "Inactive"]), options: categoryOptions.optional() }),
   z.object({ kind: z.literal("remove-category"), id }),
   z.object({ kind: z.literal("save-food"), food: z.object({
     id: int(0, 2147483647), version: id.optional(), name: name(80), categoryId: id, price, quantity: quantity.nullable(),
-    status: z.enum(["Available", "Unavailable"]), emoji: text(16), tone: tags,
+    options: foodOptions.optional(), status: z.enum(["Available", "Unavailable"]), emoji: text(16), tone: tags,
     image: z.string().max(2796250).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
   }) }),
   z.object({ kind: z.literal("remove-food"), id }),

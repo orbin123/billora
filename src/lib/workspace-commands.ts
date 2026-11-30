@@ -4,7 +4,7 @@ import type { reportPermissions } from "@/data/workspace-rules";
 
 export type Checkout = OrderDetails & {
   key: string;
-  lines: Omit<BillLine, "name">[];
+  lines: Omit<BillLine, "name" | "optionName">[];
   payment: PaymentMethod;
   received?: number;
   currency: BusinessProfile["currency"];
@@ -12,7 +12,7 @@ export type Checkout = OrderDetails & {
 };
 
 export type WorkspaceAction =
-  | { kind: "save-category"; id?: number; name: string; status: Category["status"] }
+  | { kind: "save-category"; id?: number; name: string; status: Category["status"]; options?: Category["options"] }
   | { kind: "remove-category"; id: number }
   | { kind: "save-food"; food: Food }
   | { kind: "remove-food"; id: number }

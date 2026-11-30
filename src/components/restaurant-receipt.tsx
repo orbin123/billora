@@ -1,5 +1,5 @@
 import { currencyFormatter } from "@/data/business-profile";
-import type { Bill } from "@/data/workspace";
+import { billLineKey, billLineLabel, type Bill } from "@/data/workspace";
 import styles from "./restaurant-receipt.module.css";
 
 export function RestaurantReceipt({ bill, paper }: { bill: Bill; paper: 58 | 80 }) {
@@ -35,7 +35,7 @@ export function RestaurantReceipt({ bill, paper }: { bill: Bill; paper: 58 | 80 
         <thead><tr><th scope="col">Item</th><th scope="col">Qty.</th><th scope="col">Price</th><th scope="col">Amount</th></tr></thead>
         <tbody>
           {bill.lines.map((line) => (
-            <tr key={line.id}><td>{line.name}</td><td>{line.quantity}</td><td>{line.price.toFixed(2)}</td><td>{(line.price * line.quantity).toFixed(2)}</td></tr>
+            <tr key={billLineKey(line)}><td>{billLineLabel(line)}</td><td>{line.quantity}</td><td>{line.price.toFixed(2)}</td><td>{(line.price * line.quantity).toFixed(2)}</td></tr>
           ))}
         </tbody>
       </table>

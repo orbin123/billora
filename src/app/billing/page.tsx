@@ -15,7 +15,7 @@ import { ListPagination } from "@/components/list-pagination";
 import { WorkspaceDialog } from "@/components/workspace-dialog";
 import { WorkspaceNavigation, WorkspaceProfile } from "@/components/workspace-navigation";
 import { currencyFormatter } from "@/data/business-profile";
-import { paymentMethods, totalsFor, type Bill, type BillLine, type Category, type Food, type OrderDetails, type PaymentMethod } from "@/data/workspace";
+import { billLineKey, billLineLabel, foodChoices, paymentMethods, totalsFor, type Bill, type BillLine, type Category, type Food, type OrderDetails, type PaymentMethod } from "@/data/workspace";
 import styles from "./billing.module.css";
 import common from "../categories/categories.module.css";
 
@@ -35,6 +35,7 @@ export default function BillingPage() {
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<BillLine[]>(heldBill?.lines ?? []);
   const [cartOpen, setCartOpen] = useState(false);
+  const [choosingFood, setChoosingFood] = useState<number | null>(null);
   const [cartExpanded, setCartExpanded] = useState(false);
   const cartListId = useId();
   const cartList = useRef<HTMLDivElement>(null);
@@ -54,30 +55,43 @@ export default function BillingPage() {
   );
   const foodPage = useListPage(filteredFoods, 12);
 
+  const foodById = new Map(foods.map((food) => [food.id, food]));
+  const categoryById = new Map(categories.map((category) => [category.id, category]));
+  const stockInCart = new Map<number, number>();
+  for (const item of cart) stockInCart.set(item.id, (stockInCart.get(item.id) ?? 0) + item.quantity);
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const pricedCart = cart.map((item) => ({ ...item, price: foods.find(({ id }) => id === item.id)?.price ?? item.price }));
+  const pricedCart = cart.map((item) => {
+    const food = foodById.get(item.id);
+    if (!food) return item;
+    if (!item.optionId) return { ...item, name: food.name, price: food.options?.length ? item.price : food.price };
+    const choice = foodChoices(food, categoryById.get(food.categoryId)).find(({ id }) => id === item.optionId);
+    return choice ? { ...item, name: food.name, optionName: choice.name, price: choice.price } : item;
+  });
   const visibleCart = cartExpanded ? pricedCart : pricedCart.slice(0, listPreviewSize);
   const totals = totalsFor(pricedCart, business);
   const checkoutAttempt = useRef<{ input: string; key: string } | null>(null);
+  const optionFood = choosingFood === null ? undefined : foodById.get(choosingFood);
 
-  function updateCart(food: Pick<Food, "id" | "name" | "price">, amount: number) {
-    const limit = saleLimit(foods.find(({ id }) => id === food.id));
+  function updateCart(food: Omit<BillLine, "quantity">, amount: number) {
+    const limit = saleLimit(foodById.get(food.id));
+    const key = billLineKey(food);
     setCart((current) => {
-      const line = current.find((item) => item.id === food.id);
-      const nextQuantity = (line?.quantity ?? 0) + amount;
-      const quantity = amount > 0 ? Math.min(limit, nextQuantity) : nextQuantity;
-      if (quantity <= 0) return current.filter(({ id }) => id !== food.id);
-      if (!line) return [...current, { id: food.id, name: food.name, price: food.price, quantity }];
-      return current.map((item) => item.id === food.id ? { ...item, quantity } : item);
+      const used = current.reduce((sum, item) => item.id === food.id ? sum + item.quantity : sum, 0);
+      if (amount > 0 && used >= limit) return current;
+      const line = current.find((item) => billLineKey(item) === key);
+      if (!line) return amount > 0 ? [...current, { ...food, quantity: amount }] : current;
+      const quantity = line.quantity + amount;
+      if (quantity <= 0) return current.filter((item) => billLineKey(item) !== key);
+      return current.map((item) => billLineKey(item) === key ? { ...item, quantity } : item);
     });
-    if (amount > 0) setNotice(`${food.name} added to the bill.`);
+    if (amount > 0) setNotice(`${billLineLabel(food)} added to the bill.`);
   }
 
   function completeBill(payment: PaymentMethod, printReceipt: boolean, received?: number) {
     if (!cart.length) return;
     const checkout = {
       ...order,
-      lines: pricedCart.map(({ id, price, quantity }) => ({ id, price, quantity })),
+      lines: pricedCart.map(({ id, optionId, price, quantity }) => ({ id, optionId, price, quantity })),
       payment, received, currency: business.currency, gstComponentRate: business.gstComponentRate,
     };
     const input = JSON.stringify(checkout);
@@ -142,18 +156,24 @@ export default function BillingPage() {
             {foodPage.pageCount > 1 && <ListPagination pagination={foodPage} label="foods" singular="food" className={styles.cataloguePagination} />}
             {filteredFoods.length ? <div className={styles.foodGrid}>
               {foodPage.items.map((food) => {
-                const inCart = cart.find((item) => item.id === food.id);
+                const inCart = cart.find((item) => item.id === food.id && !item.optionId);
+                const hasOptions = Boolean(food.options?.length);
                 return <article className={styles.foodCard} key={food.id}>
                   <div className={`${styles.foodVisual} ${styles[food.tone] ?? ""}`} aria-hidden="true">
                     {/* eslint-disable-next-line @next/next/no-img-element -- Local file preview. */}
                     {food.image ? <img src={food.image} alt="" /> : <span>{food.emoji}</span>}
                   </div>
-                  <div className={styles.foodDetails}><span className={styles.foodCategory}>{categories.find(({ id }) => id === food.categoryId)?.name}</span><h2>{food.name}</h2></div>
+                  <div className={styles.foodDetails}><span className={styles.foodCategory}>{categoryById.get(food.categoryId)?.name}</span><h2>{food.name}</h2></div>
                   <div className={styles.foodFooter}>
-                    <strong>{money.format(food.price)}</strong>
-                    {inCart
-                      ? <QuantityControl name={food.name} quantity={inCart.quantity} limit={saleLimit(food)} held={held} onChange={(amount) => updateCart(food, amount)} />
-                      : <button className={styles.addFood} type="button" disabled={held || food.quantity === 0} onClick={() => updateCart(food, 1)} aria-label={food.quantity === 0 ? undefined : `Add ${food.name}`}>{food.quantity === 0 ? "Sold out" : <><Plus aria-hidden="true" /><span>Add</span></>}</button>}
+                    <strong>{hasOptions && "From "}{money.format(food.price)}</strong>
+                    {inCart && !hasOptions
+                      ? <QuantityControl name={food.name} quantity={inCart.quantity} limit={saleLimit(food)} held={held} onChange={(amount) => updateCart({ id: food.id, name: food.name, price: food.price }, amount)} />
+                      : <button className={styles.addFood} type="button"
+                          disabled={held || saleLimit(food) <= (stockInCart.get(food.id) ?? 0)}
+                          onClick={() => hasOptions ? setChoosingFood(food.id) : updateCart({ id: food.id, name: food.name, price: food.price }, 1)}
+                          aria-label={food.quantity === 0 ? undefined : hasOptions ? `Choose options for ${food.name}` : `Add ${food.name}`}>
+                          {food.quantity === 0 ? "Sold out" : <><Plus aria-hidden="true" /><span>{hasOptions ? "Options" : "Add"}</span></>}
+                        </button>}
                   </div>
                 </article>;
               })}
@@ -168,14 +188,16 @@ export default function BillingPage() {
             </div>
             <div id={cartListId} ref={cartList} className={styles.cartItems}>
               {cart.length ? visibleCart.map((item) => {
-                const food = foods.find(({ id }) => id === item.id);
-                return <article className={styles.cartItem} key={item.id}>
+                const food = foodById.get(item.id);
+                const label = billLineLabel(item);
+                const limit = item.quantity + saleLimit(food) - (stockInCart.get(item.id) ?? 0);
+                return <article className={styles.cartItem} key={billLineKey(item)}>
                   <span className={`${styles.cartEmoji} ${styles[food?.tone ?? ""] ?? ""}`} aria-hidden="true">{food?.emoji}</span>
-                  <div className={styles.cartCopy}><strong>{item.name}</strong><span>{money.format(item.price)} each</span>
-                    <QuantityControl name={item.name} quantity={item.quantity} limit={saleLimit(food)} held={held} onChange={(amount) => updateCart(item, amount)} compact />
+                  <div className={styles.cartCopy}><strong>{label}</strong><span>{money.format(item.price)} each</span>
+                    <QuantityControl name={label} quantity={item.quantity} limit={limit} held={held} onChange={(amount) => updateCart(item, amount)} compact />
                   </div>
                   <div className={styles.cartPrice}><strong>{money.format(item.price * item.quantity)}</strong>
-                    <button type="button" disabled={held} onClick={() => setCart((current) => current.filter(({ id }) => id !== item.id))} aria-label={`Remove ${item.name} from bill`}><Trash2 aria-hidden="true" /></button>
+                    <button type="button" disabled={held} onClick={() => setCart((current) => current.filter((line) => billLineKey(line) !== billLineKey(item)))} aria-label={`Remove ${label} from bill`}><Trash2 aria-hidden="true" /></button>
                   </div>
                 </article>;
               }) : <div className={styles.emptyBill}><ShoppingBag aria-hidden="true" /><strong>Your bill is empty</strong><span>Add foods from the menu to get started.</span></div>}
@@ -206,6 +228,25 @@ export default function BillingPage() {
         {!paymentOpen && mutation.error && <p className={styles.notice} role="alert">{mutation.error}</p>}
         {notice && !mutation.error && <div className={styles.notice} role="status"><Check aria-hidden="true" />{notice}<button type="button" onClick={() => setNotice("")} aria-label="Dismiss message"><X aria-hidden="true" /></button></div>}
         {cartOpen && <button className={styles.billScrim} type="button" tabIndex={-1} aria-label="Dismiss current bill" onClick={() => setCartOpen(false)} />}
+        {optionFood && <WorkspaceDialog titleId="food-options-title" onClose={() => setChoosingFood(null)} className={styles.optionsModal}>
+          <header className="flex items-center justify-between gap-3">
+            <h2 id="food-options-title" className="text-xl font-bold">{optionFood.name}</h2>
+            <Button type="button" variant="outline" className="min-h-11 min-w-11" aria-label="Close options" onClick={() => setChoosingFood(null)}><X aria-hidden="true" /></Button>
+          </header>
+          <p className="mt-2 text-sm text-[var(--muted)]">Choose an option to add to the bill.</p>
+          <div className="mt-4 grid gap-2">
+            {foodChoices(optionFood, categoryById.get(optionFood.categoryId)).map((option) => (
+              <Button key={option.id} type="button" variant="outline" className="min-h-11 w-full justify-between gap-3 text-left whitespace-normal"
+                disabled={held || saleLimit(optionFood) <= (stockInCart.get(optionFood.id) ?? 0)}
+                onClick={() => {
+                  updateCart({ id: optionFood.id, name: optionFood.name, price: option.price, optionId: option.id, optionName: option.name }, 1);
+                  setChoosingFood(null);
+                }}>
+                <span>{option.name}</span><strong>{money.format(option.price)}</strong>
+              </Button>
+            ))}
+          </div>
+        </WorkspaceDialog>}
         {paymentOpen && <PaymentDialog total={totals.total} order={order} onOrderChange={setOrder} onClose={() => { if (!mutation.pending) { mutation.clearError(); setPaymentOpen(false); } }} onComplete={completeBill} pending={mutation.pending} error={mutation.error} />}
         {completed && <PaymentSuccess bill={completed.bill} printReceipt={completed.printReceipt} onNewBill={startNewBill} />}
         {printerSetupOpen && canPrint && <WorkspaceDialog titleId="device-printer-title" onClose={() => setPrinterSetupOpen(false)} className={styles.paymentModal}>

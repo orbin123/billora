@@ -12,12 +12,22 @@ export type Employee = {
   active: boolean;
   loginPending?: boolean;
 };
-export type Category = { id: number; name: string; status: "Active" | "Inactive"; color: string };
+export const maxMenuOptions = 24;
+export type CategoryOption = { id: string; name: string };
+export type Category = {
+  id: number;
+  name: string;
+  status: "Active" | "Inactive";
+  color: string;
+  options: CategoryOption[];
+};
+export type FoodOption = { id: string; price: number; name?: string };
 export type Food = {
   id: number;
   name: string;
   categoryId: number;
   price: number;
+  options?: FoodOption[];
   quantity: number | null;
   status: "Available" | "Unavailable";
   emoji: string;
@@ -27,7 +37,26 @@ export type Food = {
 };
 
 export type PaymentMethod = (typeof paymentMethods)[number];
-export type BillLine = Pick<Food, "id" | "name" | "price"> & { quantity: number };
+export type BillLine = Pick<Food, "id" | "name" | "price"> & {
+  quantity: number;
+  optionId?: string;
+  optionName?: string;
+};
+
+export function foodChoices(food: Food, category?: Category) {
+  return (food.options ?? []).flatMap((option) => {
+    const name = option.name ?? category?.options.find(({ id }) => id === option.id)?.name;
+    return name ? [{ ...option, name }] : [];
+  });
+}
+
+export function billLineKey(line: Pick<BillLine, "id" | "optionId">) {
+  return `${line.id}:${line.optionId ?? ""}`;
+}
+
+export function billLineLabel(line: Pick<BillLine, "name" | "optionName">) {
+  return line.optionName ? `${line.name} (${line.optionName})` : line.name;
+}
 export type OrderDetails = { customerName: string; orderType: "Pick Up" | "Dine In" };
 export type HeldBill = OrderDetails & { lines: BillLine[] };
 export type Bill = OrderDetails & ReturnType<typeof totalsFor> & {

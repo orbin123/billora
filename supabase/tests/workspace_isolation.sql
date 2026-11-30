@@ -212,6 +212,102 @@ begin
     raise exception 'Bulk reset or checkout retry changed the bill sequence';
   end if;
 
+  -- Price two choices of the same stocked food and a custom option together.
+  declare
+    momo integer;
+    drink integer;
+    steam uuid := gen_random_uuid();
+    fried uuid := gen_random_uuid();
+    mango uuid := gen_random_uuid();
+    option_sale uuid := gen_random_uuid();
+    steam_line jsonb;
+    fried_line jsonb;
+    mango_line jsonb;
+  begin
+    update public.billora_categories set menu_options = jsonb_build_array(
+      jsonb_build_object('id', steam, 'name', 'Steam'),
+      jsonb_build_object('id', fried, 'name', 'Fried')
+    ) where id = category;
+    insert into public.billora_foods (workspace_id, category_id, name, price_paise, quantity, status, menu_options)
+      values (ws_a, category, 'Veg Momo', 1, 3, 'Available', jsonb_build_array(
+        jsonb_build_object('id', steam, 'pricePaise', 13900),
+        jsonb_build_object('id', fried, 'pricePaise', 14900)
+      )) returning id into momo;
+    insert into public.billora_foods (workspace_id, category_id, name, price_paise, status, menu_options)
+      values (ws_a, category, 'Mojito', 9900, 'Available',
+        jsonb_build_array(jsonb_build_object('id', mango, 'name', 'Mango', 'pricePaise', 9900)))
+      returning id into drink;
+    if (select price_paise from public.billora_foods where id = momo) <> 13900 then
+      raise exception 'Catalog did not use the lowest option price';
+    end if;
+
+    begin
+      update public.billora_categories set menu_options = '[]' where id = category;
+      raise exception 'Category removed a choice with an assigned price';
+    exception when sqlstate 'P0001' then
+      if sqlerrm not like 'Remove the price for this option%' then raise; end if;
+    end;
+
+    steam_line := jsonb_build_object('id', momo, 'quantity', 2, 'optionId', steam, 'pricePaise', 13900);
+    fried_line := jsonb_build_object('id', momo, 'quantity', 1, 'optionId', fried, 'pricePaise', 14900);
+    mango_line := jsonb_build_object('id', drink, 'quantity', 1, 'optionId', mango, 'pricePaise', 9900);
+    perform set_config('request.jwt.claim.sub', staff::text, true);
+    insert into public.billora_held_bills (member_id, draft)
+      values (employee, jsonb_build_object('lines', jsonb_build_array(steam_line, fried_line)))
+      on conflict (member_id) do update set draft = excluded.draft;
+
+    begin
+      perform public.billora_checkout(gen_random_uuid(), jsonb_build_array(steam_line - 'optionId'),
+        '', 'Dine In', 'Card', null, 'INR', 250);
+      raise exception 'Checkout accepted a food without its required option';
+    exception when sqlstate 'P0001' then
+      if sqlerrm not like 'Choose an available option%' then raise; end if;
+    end;
+    begin
+      perform public.billora_checkout(gen_random_uuid(), jsonb_build_array(fried_line || '{"pricePaise":13900}'),
+        '', 'Dine In', 'Card', null, 'INR', 250);
+      raise exception 'Checkout accepted the price of a different option';
+    exception when sqlstate 'P0001' then
+      if sqlerrm not like 'A food price changed%' then raise; end if;
+    end;
+    begin
+      perform public.billora_checkout(gen_random_uuid(), jsonb_build_array(fried_line, fried_line),
+        '', 'Dine In', 'Card', null, 'INR', 250);
+      raise exception 'Checkout accepted duplicate lines for one option';
+    exception when sqlstate 'P0001' then
+      if sqlerrm not like 'The bill contains invalid or duplicate items%' then raise; end if;
+    end;
+    begin
+      perform public.billora_checkout(gen_random_uuid(), jsonb_build_array(steam_line, fried_line || '{"quantity":2}'),
+        '', 'Dine In', 'Card', null, 'INR', 250);
+      raise exception 'Checkout oversold stock shared by two options';
+    exception when sqlstate 'P0001' then
+      if sqlerrm not like 'An item is unavailable%' then raise; end if;
+    end;
+    if (select quantity from public.billora_foods where id = momo) <> 3 then
+      raise exception 'Rejected option checkout changed stock';
+    end if;
+
+    lines := jsonb_build_array(steam_line, fried_line, mango_line);
+    select * into checked_out from public.billora_checkout(option_sale, lines, '', 'Dine In', 'Card', null, 'INR', 250);
+    if checked_out.subtotal_paise <> 52600 or checked_out.total_paise <> 55200
+      or not checked_out.lines @> '[{"optionName":"Steam","price":139,"quantity":2},
+                                    {"optionName":"Fried","price":149,"quantity":1},
+                                    {"optionName":"Mango","price":99,"quantity":1}]'
+      or (select quantity from public.billora_foods where id = momo) <> 0
+      or exists (select 1 from public.billora_held_bills where member_id = employee) then
+      raise exception 'Option checkout saved incorrect prices, total, labels, stock, or held draft';
+    end if;
+
+    perform set_config('request.jwt.claim.sub', owner_a::text, true);
+    update public.billora_categories set menu_options = jsonb_set(menu_options, '{1,name}', '"Crispy"') where id = category;
+    perform set_config('request.jwt.claim.sub', staff::text, true);
+    if (public.billora_checkout(option_sale, lines, '', 'Dine In', 'Card', null, 'INR', 250)).lines <> checked_out.lines then
+      raise exception 'An option rename changed an already saved receipt';
+    end if;
+    perform set_config('request.jwt.claim.sub', owner_a::text, true);
+  end;
+
   update public.billora_members set active = false where id = employee;
 
   perform set_config('request.jwt.claim.sub', staff::text, true);

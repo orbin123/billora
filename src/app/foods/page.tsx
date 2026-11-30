@@ -60,7 +60,7 @@ export default function FoodsPage() {
                 <div><strong>{food.name}</strong>{food.quantity !== null && <small>{food.quantity} in stock</small>}</div>
               </div>
               <span className={styles.categoryText}>{categories.find(({ id }) => id === food.categoryId)?.name}</span>
-              <strong className={styles.foodPrice}>{money.format(food.price)}</strong>
+              <strong className={styles.foodPrice}>{Boolean(food.options?.length) && "From "}{money.format(food.price)}</strong>
               <span className={`${styles.status} ${food.status === "Available" ? styles.statusActive : styles.statusInactive}`}><i />{food.status}</span>
               <div className={styles.rowActions}>
               {allows("Edit products") && <button type="button" className={styles.moreButton} aria-label={`Edit ${food.name}`} onClick={() => setEditing(food)}><PencilLine /></button>}
