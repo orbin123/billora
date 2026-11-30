@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Printer, X } from "lucide-react";
 import { currencyFormatter } from "@/data/business-profile";
-import type { Bill } from "@/data/workspace";
+import { billLineKey, billLineLabel, type Bill } from "@/data/workspace";
 import { InsightRows } from "./insight-panel";
 import { RestaurantReceipt } from "./restaurant-receipt";
 import { ReceiptPrintContent } from "./receipt-print-content";
@@ -51,8 +51,8 @@ export function BillDetailsDialog({ bill, onClose }: { bill: Bill; onClose: () =
           <InsightRows
             label="Billed items"
             rows={bill.lines.map((line) => ({
-              key: line.id,
-              label: line.name,
+              key: billLineKey(line),
+              label: billLineLabel(line),
               detail: `${line.quantity} × ${money.format(line.price)}`,
               value: money.format(line.quantity * line.price),
             }))}

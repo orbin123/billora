@@ -154,3 +154,12 @@
 .categoryArrow svg { width: 18px; height: 18px; }
 .categoryArrow:hover:not(:disabled) { background: var(--brand-light); }
 .categoryArrow:disabled { opacity: .45; }
+
+.optionsModal {
+  width: min(100%, 440px);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 16px 48px rgb(4 42 28 / 24%);
+}

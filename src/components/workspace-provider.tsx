@@ -79,7 +79,10 @@ function ConnectedWorkspace({ path, children }: { path: string; children: ReactN
       await refresh();
       return bill;
     } catch (failure) {
-      if (failure instanceof RequestError && [401, 403].includes(failure.status)) await refresh();
+      if (failure instanceof RequestError
+        && ([401, 403].includes(failure.status) || (action.kind === "checkout" && failure.status === 409))) {
+        await refresh();
+      }
       throw failure;
     }
   }, [refresh]);

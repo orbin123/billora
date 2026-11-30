@@ -35,8 +35,10 @@ type WorkspaceRow = {
   name: string; address_lines: string[]; gstin: string; phone: string; fssai_license: string;
   currency: BusinessProfile["currency"]; time_zone: BusinessProfile["timeZone"]; gst_component_bps: number; paper: 58 | 80;
 };
+type CategoryRow = Omit<Category, "options"> & { menu_options: Category["options"] };
 type FoodRow = {
   id: number; name: string; category_id: number; price_paise: number; quantity: number | null;
+  menu_options: { id: string; name?: string; pricePaise: number }[];
   status: Food["status"]; emoji: string; tone: string; version: number; image_revision: string | null;
 };
 type BillRow = {
@@ -149,9 +151,9 @@ export async function workspaceSnapshot(): Promise<WorkspaceSnapshot> {
       .eq("id", workspace).maybeSingle<WorkspaceRow>(),
     owner ? allRows<MemberRow>((from, to) => client.from("billora_members").select(memberColumns).eq("workspace_id", workspace).order("id").range(from, to).returns<MemberRow[]>()) : [],
     owner ? allRows<Role>((from, to) => client.from("billora_roles").select("id,name,permissions").eq("workspace_id", workspace).order("id").range(from, to).returns<Role[]>()) : [],
-    catalog ? allRows<Category>((from, to) => client.from("billora_categories").select("id,name,status,color").eq("workspace_id", workspace).order("id").range(from, to).returns<Category[]>()) : [],
+    catalog ? allRows<CategoryRow>((from, to) => client.from("billora_categories").select("id,name,status,color,menu_options").eq("workspace_id", workspace).order("id").range(from, to).returns<CategoryRow[]>()) : [],
     catalog ? allRows<FoodRow>((from, to) => client.from("billora_foods")
-      .select("id,name,category_id,price_paise,quantity,status,emoji,tone,version,image_revision")
+      .select("id,name,category_id,price_paise,quantity,status,emoji,tone,version,image_revision,menu_options")
       .eq("workspace_id", workspace).order("id").range(from, to).returns<FoodRow[]>()) : [],
     can(role, "Create bills") ? client.from("billora_held_bills").select("draft").eq("member_id", member.id).maybeSingle() : null,
   ]);
@@ -162,9 +164,11 @@ export async function workspaceSnapshot(): Promise<WorkspaceSnapshot> {
   return {
     account: employee(member), role, business: profile(shop.data), paper: shop.data.paper, roles,
     employees: employees.map(employee).sort((a, b) => Number(b.roleId === "manager") - Number(a.roleId === "manager") || a.name.localeCompare(b.name)),
-    categories, heldBill: holdDraft.safeParse(held?.data?.draft).data ?? null,
+    categories: categories.map(({ menu_options, ...category }) => ({ ...category, options: menu_options })),
+    heldBill: holdDraft.safeParse(held?.data?.draft).data ?? null,
     foods: foods.map((row) => ({
       id: row.id, name: row.name, categoryId: row.category_id, price: row.price_paise / 100, quantity: row.quantity,
+      options: row.menu_options.map(({ pricePaise, ...option }) => ({ ...option, price: pricePaise / 100 })),
       status: row.status, emoji: row.emoji, tone: row.tone, version: row.version,
       image: row.image_revision ? `/api/workspace/food-image/${row.id}?v=${row.image_revision}` : undefined,
     })),
@@ -224,7 +228,10 @@ export async function mutateWorkspace(action: WorkspaceAction) {
   const workspace = member.workspace_id;
   switch (action.kind) {
     case "save-category": {
-      const values = { name: action.name, status: action.status };
+      const values = {
+        name: action.name, status: action.status,
+        ...(action.options && { menu_options: action.options }),
+      };
       await expectRow((action.id
         ? client.from("billora_categories").update(values).eq("workspace_id", workspace).eq("id", action.id)
         : client.from("billora_categories").insert({ ...values, workspace_id: workspace })).select("id").maybeSingle(),
@@ -238,8 +245,11 @@ export async function mutateWorkspace(action: WorkspaceAction) {
     case "save-food": {
       const food = action.food;
       if (food.id && !food.version) throw new ApiError(400, "Reload the food before saving.");
+      const options = food.options?.map(({ price, ...option }) => ({ ...option, pricePaise: Math.round(price * 100) }));
+      const pricePaise = options?.length ? Math.min(...options.map(({ pricePaise }) => pricePaise)) : Math.round(food.price * 100);
       const values = {
-        name: food.name, category_id: food.categoryId, price_paise: Math.round(food.price * 100),
+        name: food.name, category_id: food.categoryId, price_paise: pricePaise,
+        ...(options && { menu_options: options }),
         quantity: food.quantity, status: food.status, emoji: food.emoji, tone: food.tone,
         ...(food.image ? { image: food.image } : {}),
       };
@@ -280,7 +290,7 @@ export async function mutateWorkspace(action: WorkspaceAction) {
     case "checkout": {
       const { key, lines, customerName, orderType, payment, received, currency, gstComponentRate } = action.checkout;
       const result = await client.rpc("billora_checkout", {
-        p_key: key, p_lines: lines.map(({ id, quantity, price }) => ({ id, quantity, pricePaise: Math.round(price * 100) })),
+        p_key: key, p_lines: lines.map(({ id, optionId, quantity, price }) => ({ id, optionId, quantity, pricePaise: Math.round(price * 100) })),
         p_customer: customerName, p_order_type: orderType, p_payment: payment,
         p_received: received === undefined ? null : Math.round(received * 100), p_currency: currency,
         p_gst_bps: Math.round(gstComponentRate * 100),
