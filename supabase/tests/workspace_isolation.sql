@@ -33,11 +33,11 @@ declare
   owner_member uuid;
   checked_out public.billora_bills;
   sale_key uuid := gen_random_uuid();
+  other_sale_key uuid := gen_random_uuid();
   lines jsonb;
   other_food integer;
   status_only_food integer;
   status_sale_key uuid := gen_random_uuid();
-  status_sale_number bigint;
 begin
   perform set_config('request.jwt.claim.sub', owner_a::text, true);
   perform public.billora_enroll('Owner A', 'Test workspace', null);
@@ -90,7 +90,7 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  select * into checked_out from public.billora_checkout(gen_random_uuid(),
+  select * into checked_out from public.billora_checkout(other_sale_key,
     jsonb_build_array(jsonb_build_object('id', other_food, 'quantity', 1, 'pricePaise', 10000)),
     '', 'Dine In', 'Cash', 10000, 'INR', 0);
   if checked_out.number <> 1 then raise exception 'New workspace did not get its own bill numbering'; end if;
@@ -101,8 +101,9 @@ begin
   end;
 
   reset role;
-  if has_function_privilege('anon', 'public.billora_purge_bills()', 'EXECUTE') then
-    raise exception 'Anonymous role can call the purge function';
+  if has_function_privilege('anon', 'public.billora_purge_bills()', 'EXECUTE') or
+    has_function_privilege('anon', 'public.billora_remove_bills_by_checkout(uuid[])', 'EXECUTE') then
+    raise exception 'Anonymous role can call a bill deletion function';
   end if;
   set local role authenticated;
 
@@ -145,6 +146,11 @@ begin
     raise exception 'Retry duplicated sale or stock adjustment';
   end if;
   begin
+    perform public.billora_remove_bills_by_checkout(array[sale_key]);
+    raise exception 'Cashier deleted a bill without permission';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     perform public.billora_report('Today');
     raise exception 'Cashier accessed an unauthorized report';
   exception when insufficient_privilege then null;
@@ -162,10 +168,9 @@ begin
     values (ws_a, category, 'Status-only meal', 10000, 'Available') returning id into status_only_food;
   lines := jsonb_build_array(jsonb_build_object('id', status_only_food, 'quantity', 3, 'pricePaise', 10000));
   select * into checked_out from public.billora_checkout(status_sale_key, lines, '', 'Dine In', 'Card', null, 'INR', 250);
-  status_sale_number := checked_out.number;
-  if checked_out.subtotal_paise <> 30000 or
+  if checked_out.number <> 2 or checked_out.subtotal_paise <> 30000 or
     (select quantity from public.billora_foods where id = status_only_food) is not null then
-    raise exception 'Status-only checkout did not sell without adjusting stock';
+    raise exception 'Status-only checkout changed the bill sequence or adjusted stock';
   end if;
   update public.billora_foods set status = 'Unavailable' where id = status_only_food;
   begin
@@ -184,7 +189,8 @@ begin
 
   reset role;
   if exists (select 1 from public.billora_bills where workspace_id = ws_a) or
-    (select count(*) from public.billora_bills where workspace_id = ws_b) <> 1 then
+    (select count(*) from public.billora_bills where workspace_id = ws_b) <> 1 or
+    (select last_number from billora_private.bill_counters where workspace_id = ws_b) is distinct from 1 then
     raise exception 'Bulk reset retained bills or deleted bills from a different workspace';
   end if;
   if not exists (select 1 from public.billora_held_bills where member_id = employee) or
@@ -208,8 +214,8 @@ begin
     if sqlerrm not like 'This checkout reference is unavailable%' then raise; end if;
   end;
   select * into checked_out from public.billora_checkout(gen_random_uuid(), lines, '', 'Dine In', 'Card', null, 'INR', 250);
-  if checked_out.number <> status_sale_number + 1 then
-    raise exception 'Bulk reset or checkout retry changed the bill sequence';
+  if checked_out.number <> 0 then
+    raise exception 'First bill after the dashboard reset must be numbered zero';
   end if;
 
   -- Price two choices of the same stocked food and a custom option together.
@@ -290,7 +296,7 @@ begin
 
     lines := jsonb_build_array(steam_line, fried_line, mango_line);
     select * into checked_out from public.billora_checkout(option_sale, lines, '', 'Dine In', 'Card', null, 'INR', 250);
-    if checked_out.subtotal_paise <> 52600 or checked_out.total_paise <> 55200
+    if checked_out.number <> 1 or checked_out.subtotal_paise <> 52600 or checked_out.total_paise <> 55200
       or not checked_out.lines @> '[{"optionName":"Steam","price":139,"quantity":2},
                                     {"optionName":"Fried","price":149,"quantity":1},
                                     {"optionName":"Mango","price":99,"quantity":1}]'
@@ -306,6 +312,12 @@ begin
       raise exception 'An option rename changed an already saved receipt';
     end if;
     perform set_config('request.jwt.claim.sub', owner_a::text, true);
+    if public.billora_remove_bills_by_checkout(array[sale_key, other_sale_key]) <> 0 then
+      raise exception 'Deletion affected a reused bill number or a different workspace';
+    end if;
+    if public.billora_remove_bills_by_checkout(array[option_sale]) <> 1 then
+      raise exception 'Could not delete the current bill by its checkout ID';
+    end if;
   end;
 
   update public.billora_members set active = false where id = employee;

@@ -22,7 +22,7 @@ const printMessages: Record<PrintStatus, string> = {
 
 export function BillPrintActions({ bill, autoPrintReceipt = false }: { bill: Bill; autoPrintReceipt?: boolean }) {
   const { account, paper } = useWorkspace();
-  const [status, setStatus] = useState<PrintStatus>(() => kitchenTicketQueued(account.id, bill.id) ? "queued" : "ready");
+  const [status, setStatus] = useState<PrintStatus>(() => kitchenTicketQueued(account.id, bill.checkoutId) ? "queued" : "ready");
   const [slip, setSlip] = useState<Slip>("receipt");
   const [error, setError] = useState("");
   const attemptedReceipt = useRef(false);
@@ -35,7 +35,7 @@ export function BillPrintActions({ bill, autoPrintReceipt = false }: { bill: Bil
     try {
       window.print();
       const queued = nextSlip === "receipt";
-      setKitchenTicketQueued(account.id, bill.id, queued);
+      setKitchenTicketQueued(account.id, bill.checkoutId, queued);
       setStatus(queued ? "queued" : "kot-requested");
     } catch {
       setError(nextSlip === "receipt" ? "Couldn’t start printing the receipt. Try again." : "Couldn’t start printing the KOT. Try again.");

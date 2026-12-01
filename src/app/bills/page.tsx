@@ -51,8 +51,8 @@ export default function BillsPage() {
   for (const bill of visible) totals.set(bill.business.currency, (totals.get(bill.business.currency) ?? 0) + Math.round(bill.total * 100));
   const totalLabel = [...totals].map(([currency, amount]) =>
     currencyFormatter(currency).format(amount / 100)).join(" · ") || money.format(0);
-  const selectedBills = visible.filter((bill) => selected.has(bill.id));
-  const pageSelectedCount = billPage.items.filter((bill) => selected.has(bill.id)).length;
+  const selectedBills = visible.filter((bill) => selected.has(bill.checkoutId));
+  const pageSelectedCount = billPage.items.filter((bill) => selected.has(bill.checkoutId)).length;
   const allPageSelected = billPage.items.length > 0 && pageSelectedCount === billPage.items.length;
 
   function changeDay(amount: number) {
@@ -65,9 +65,9 @@ export default function BillsPage() {
   function togglePage() {
     setSelected((current) => {
       const next = new Set(current);
-      for (const { id } of billPage.items) {
-        if (allPageSelected) next.delete(id);
-        else next.add(id);
+      for (const { checkoutId } of billPage.items) {
+        if (allPageSelected) next.delete(checkoutId);
+        else next.add(checkoutId);
       }
       return next;
     });
@@ -92,7 +92,7 @@ export default function BillsPage() {
 
   function confirmDeletion() {
     if (!deletion || !acknowledged) return;
-    void mutation.run({ kind: "remove-bills", ids: deletion.bills.map(({ id }) => id) }, () => {
+    void mutation.run({ kind: "remove-bills", checkoutIds: deletion.bills.map(({ checkoutId }) => checkoutId) }, () => {
       setNotice(`Deleted ${billCount(deletion.bills.length)}. Dashboard and reports updated.`);
       setSelected(new Set());
       setDeletion(null);
@@ -152,10 +152,10 @@ export default function BillsPage() {
           <div className={styles.categoryList}>
             {resource.error && <p role="alert" className="p-4">{resource.error}</p>}
             {!resource.data && !resource.error && <p role="status" className="p-4">Loading bills…</p>}
-            {billPage.items.map((bill) => <article className={`${styles.categoryRow} ${styles.billRow} ${selected.has(bill.id) ? billStyles.selectedRow : ""}`} key={bill.id}>
+            {billPage.items.map((bill) => <article className={`${styles.categoryRow} ${styles.billRow} ${selected.has(bill.checkoutId) ? billStyles.selectedRow : ""}`} key={bill.checkoutId}>
               <div className={billStyles.billIdentity}>
                 {canDelete && <label className={billStyles.billCheckbox}>
-                  <input type="checkbox" checked={selected.has(bill.id)} onChange={() => toggleBill(bill.id)} aria-label={`Select ${bill.id}`} />
+                  <input type="checkbox" checked={selected.has(bill.checkoutId)} onChange={() => toggleBill(bill.checkoutId)} aria-label={`Select ${bill.id}`} />
                 </label>}
                 <strong className={styles.billId}>{bill.id}<small>{billTime.format(new Date(bill.createdAt))}</small></strong>
               </div>
@@ -197,7 +197,7 @@ export default function BillsPage() {
     {editing && <WorkspaceDialog titleId="edit-bill-title" onClose={() => setEditing(null)} className="w-md rounded-2xl bg-white p-5">
       <form className="grid gap-4" onSubmit={(event) => {
         event.preventDefault();
-        void mutation.run({ kind: "edit-bill", id: editing.id, customerName: editing.customerName, orderType: editing.orderType },
+        void mutation.run({ kind: "edit-bill", checkoutId: editing.checkoutId, customerName: editing.customerName, orderType: editing.orderType },
           () => { setEditing(null); setNotice("Bill details updated."); });
       }}>
         <h2 id="edit-bill-title" className="text-lg font-extrabold">Edit {editing.id}</h2>
