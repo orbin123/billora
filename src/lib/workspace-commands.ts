@@ -22,8 +22,8 @@ export type WorkspaceAction =
   | { kind: "save-role"; role: Role }
   | { kind: "remove-role"; id: string }
   | { kind: "checkout"; checkout: Checkout }
-  | ({ kind: "edit-bill"; id: string } & OrderDetails)
-  | { kind: "remove-bills"; ids?: string[]; day?: string }
+  | ({ kind: "edit-bill"; checkoutId: string } & OrderDetails)
+  | { kind: "remove-bills"; checkoutIds?: string[]; day?: string }
   | { kind: "purge-bills" }
   | { kind: "paper"; width: 58 | 80 }
   | { kind: "business"; business: BusinessProfile }

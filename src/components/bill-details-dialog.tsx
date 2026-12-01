@@ -58,7 +58,7 @@ export function BillDetailsDialog({ bill, onClose }: { bill: Bill; onClose: () =
         </dl>
       </div>
       <footer className={styles.footer}>
-        {canPrint && <div className="w-full"><BillPrintActions key={bill.id} bill={bill} /></div>}
+        {canPrint && <div className="w-full"><BillPrintActions key={bill.checkoutId} bill={bill} /></div>}
         <Button type="button" variant="outline" onClick={onClose}>Done</Button>
       </footer>
     </WorkspaceDialog>

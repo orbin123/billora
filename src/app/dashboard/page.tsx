@@ -143,6 +143,7 @@ export default function DashboardPage() {
       <div className={common.dialogIcon}><Trash2 aria-hidden="true" /></div>
       <h2 id="delete-all-bills-title">Delete all bills?</h2>
       <p>This permanently deletes every completed bill in this workspace and clears its sales history and reports.</p>
+      <p>The next bill will be numbered BILL-000000.</p>
       {deletion.error && <p role="alert" className={styles.deleteError}>{deletion.error}</p>}
       <div>
         <button type="button" className={common.cancelButton} disabled={deletion.pending} onClick={() => setConfirmDelete(false)}>Cancel</button>

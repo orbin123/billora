@@ -61,6 +61,7 @@ export type OrderDetails = { customerName: string; orderType: "Pick Up" | "Dine 
 export type HeldBill = OrderDetails & { lines: BillLine[] };
 export type Bill = OrderDetails & ReturnType<typeof totalsFor> & {
   id: string;
+  checkoutId: string;
   createdAt: string;
   businessDay: string;
   business: BusinessProfile;

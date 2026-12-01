@@ -42,12 +42,12 @@ type FoodRow = {
   status: Food["status"]; emoji: string; tone: string; version: number; image_revision: string | null;
 };
 type BillRow = {
-  number: number; created_at: string; business_day: string; cashier_id: string; cashier: string;
+  number: number; checkout_id: string; created_at: string; business_day: string; cashier_id: string; cashier: string;
   customer_name: string; order_type: Bill["orderType"]; payment: Bill["payment"]; lines: Bill["lines"];
   subtotal_paise: number; tax_component_paise: number; round_off_paise: number; total_paise: number;
   received_paise: number | null; receipt_profile: BusinessProfile;
 };
-const billColumns = "number,created_at,business_day,cashier_id,cashier,customer_name,order_type,payment,lines,subtotal_paise,tax_component_paise,round_off_paise,total_paise,received_paise,receipt_profile";
+const billColumns = "number,checkout_id,created_at,business_day,cashier_id,cashier,customer_name,order_type,payment,lines,subtotal_paise,tax_component_paise,round_off_paise,total_paise,received_paise,receipt_profile";
 
 function employee(member: MemberRow): Employee {
   return {
@@ -67,7 +67,7 @@ function profile(row: WorkspaceRow): BusinessProfile {
 function bill(row: BillRow): Bill {
   const received = row.received_paise;
   return {
-    id: `BILL-${String(row.number).padStart(6, "0")}`, createdAt: row.created_at, businessDay: row.business_day,
+    id: `BILL-${String(row.number).padStart(6, "0")}`, checkoutId: row.checkout_id, createdAt: row.created_at, businessDay: row.business_day,
     cashierId: row.cashier_id, cashier: row.cashier, customerName: row.customer_name, orderType: row.order_type,
     business: row.receipt_profile, payment: row.payment, lines: row.lines, gstRate: row.receipt_profile.gstComponentRate,
     subtotal: row.subtotal_paise / 100, cgst: row.tax_component_paise / 100, sgst: row.tax_component_paise / 100,
@@ -300,15 +300,15 @@ export async function mutateWorkspace(action: WorkspaceAction) {
     }
     case "edit-bill": {
       const result = await client.from("billora_bills").update({ customer_name: action.customerName, order_type: action.orderType })
-        .eq("workspace_id", workspace).eq("number", Number(action.id.slice(5))).select("number").maybeSingle();
+        .eq("workspace_id", workspace).eq("checkout_id", action.checkoutId).select("checkout_id").maybeSingle();
       checkDatabase(result.error);
       if (!result.data) throw new ApiError(409, "This bill changed or is unavailable.");
       return {};
     }
     case "remove-bills": {
-      const { error } = await client.rpc("billora_remove_bills", {
-        p_numbers: action.ids?.map((id) => Number(id.slice(5))) ?? null, p_day: action.day ?? null,
-      });
+      const { error } = action.checkoutIds
+        ? await client.rpc("billora_remove_bills_by_checkout", { p_checkout_ids: action.checkoutIds })
+        : await client.rpc("billora_remove_bills", { p_numbers: null, p_day: action.day });
       checkDatabase(error);
       return {};
     }

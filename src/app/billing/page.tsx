@@ -330,7 +330,7 @@ function PaymentSuccess({ bill, printReceipt, onNewBill }: { bill: Bill; printRe
         {bill.received !== undefined && <div><dt>Cash received</dt><dd>{money.format(bill.received)}</dd></div>}
         {bill.change !== undefined && <div><dt>Change to return</dt><dd>{money.format(bill.change)}</dd></div>}
       </dl>
-      {canPrint && <div className="mt-3"><BillPrintActions key={bill.id} bill={bill} autoPrintReceipt={printReceipt} /></div>}
+      {canPrint && <div className="mt-3"><BillPrintActions key={bill.checkoutId} bill={bill} autoPrintReceipt={printReceipt} /></div>}
       <button className={styles.completePayment} type="button" onClick={onNewBill}><Plus aria-hidden="true" /> New bill</button>
     </WorkspaceDialog>
   );

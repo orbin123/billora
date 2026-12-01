@@ -10,7 +10,6 @@ const name = (length: number) => z.string().trim().min(1).max(length);
 const text = (length: number) => z.string().trim().max(length);
 const int = (min: number, max: number) => z.int().min(min).max(max);
 const id = int(1, 2147483647);
-const billId = z.string().regex(/^BILL-[0-9]{6,15}$/);
 const price = z.number().min(0.01).max(999999.99);
 const quantity = int(0, 999999);
 const tags = z.enum(["rice", "curry", "fish", "bread", "drink", "special"]);
@@ -65,8 +64,9 @@ export const workspaceAction = z.discriminatedUnion("kind", [
     ...order, key: z.uuid(), payment: z.enum(paymentMethods), lines: z.array(line).min(1).max(200),
     received: z.number().min(0).max(9999999999.99).optional(), currency, gstComponentRate,
   }) }),
-  z.object({ kind: z.literal("edit-bill"), id: billId, ...order }),
-  z.object({ kind: z.literal("remove-bills"), ids: z.array(billId).min(1).max(2000).optional(), day: z.iso.date().optional() }),
+  z.object({ kind: z.literal("edit-bill"), checkoutId: z.uuid(), ...order }),
+  z.object({ kind: z.literal("remove-bills"), checkoutIds: z.array(z.uuid()).min(1).max(2000).optional(), day: z.iso.date().optional() })
+    .refine(({ checkoutIds, day }) => Boolean(checkoutIds) !== Boolean(day)),
   z.object({ kind: z.literal("purge-bills") }),
   z.object({ kind: z.literal("paper"), width: z.union([z.literal(58), z.literal(80)]) }),
   z.object({ kind: z.literal("business"), business: z.object({
